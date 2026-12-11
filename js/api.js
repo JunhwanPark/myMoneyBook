@@ -1,6 +1,10 @@
 // js/api.js 최상단
 window.googleAuthToken = null; // 👈 신규: 토큰 저장용 변수
 window.countryDataVersions = window.countryDataVersions || { KR: 0, CN: 0 };
+window.lifeDataVersion = window.lifeDataVersion || 0;
+window.markLifeDataChanged = () => {
+    window.lifeDataVersion += 1;
+};
 window.allCountryData = window.allCountryData || { KR: [], CN: [] };
 window.allCategories = window.allCategories || [];
 window.hasLoadedAllCountryData = false;
@@ -214,6 +218,7 @@ window.fetchExchangeRate = async () => {
 window.loadDailyRecords = async (isSilent = false) => {
     const requestedCountry = currentCountry;
     const requestedDataVersions = { ...window.countryDataVersions };
+    const requestedLifeDataVersion = window.lifeDataVersion || 0;
     const cacheKey = 'ledgerCache_ALL';
 
     // 💡 1. 앱을 켜자마자 로컬 스토리지에 캐시된 어제 데이터가 있다면 즉시 화면에 렌더링!
@@ -275,7 +280,7 @@ window.loadDailyRecords = async (isSilent = false) => {
         }
         const dataChangedDuringRequest = ['KR', 'CN'].some(
             (country) => requestedDataVersions[country] !== (window.countryDataVersions[country] || 0)
-        );
+        ) || requestedLifeDataVersion !== (window.lifeDataVersion || 0);
         if (dataChangedDuringRequest) {
             console.log('[Load] 데이터 변경 중에 시작된 이전 동기화 응답을 무시합니다.');
             return false;

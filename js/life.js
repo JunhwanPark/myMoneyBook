@@ -511,6 +511,7 @@ window.saveLifeRecord = () => {
         ? window.lifeRecords.find((record) => String(record.ID) === String(payload.id))
         : null;
     const pendingId = `pending_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    window.markLifeDataChanged?.();
     const optimisticRecord = {
         ID: payload.id || pendingId,
         TypeID: payload.typeId,
@@ -568,6 +569,7 @@ window.deleteLifeRecord = async () => {
     if (!id || !confirm('이 생활기록을 삭제할까요?')) return;
     const button = document.getElementById('life-record-delete');
     button.disabled = true;
+    window.markLifeDataChanged?.();
     window.setSyncStatus('syncing');
     try {
         const response = await fetch(GAS_URL, {
@@ -616,6 +618,7 @@ window.saveLifeType = async () => {
         return window.showToast('이미 같은 이름의 기록 종류가 있습니다.');
     }
 
+    window.markLifeDataChanged?.();
     window.setSyncStatus('syncing');
     try {
         const response = await fetch(GAS_URL, {
@@ -636,6 +639,7 @@ window.saveLifeType = async () => {
 };
 
 window.setLifeTypeActive = async (id, active) => {
+    window.markLifeDataChanged?.();
     window.setSyncStatus('syncing');
     try {
         const response = await fetch(GAS_URL, {
