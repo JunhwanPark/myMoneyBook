@@ -88,6 +88,14 @@ body.font-sans {
     background-color: var(--theme-light) !important;
 }
 
+.search-field-shell {
+    border: 1px solid #e5e7eb;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(31 41 55 / 7%), 0 3px 8px rgb(31 41 55 / 3%);
+}
+.search-month-toggle { top: 50%; right: 12px; transform: translateY(-50%); }
+.search-field-shell.has-search-value .search-month-toggle { right: 36px; }
+
 /* 공통 카드 표면에 약한 하이라이트와 깊이를 주어 플랫한 느낌을 완화합니다. */
 #main-app .bg-white.rounded-xl.shadow-sm,
 #main-app .bg-white.rounded-2xl.shadow-sm,
@@ -858,6 +866,12 @@ html.dark-mode main {
 
 html.dark-mode .bg-white {
     background-color: #1c222c !important;
+}
+
+html.dark-mode .search-field-shell {
+    border-color: #3d4653;
+    background: #1c222c;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%), 0 2px 5px rgb(0 0 0 / 15%);
 }
 
 html.dark-mode #main-app .bg-white.rounded-xl.shadow-sm,

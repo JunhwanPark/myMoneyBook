@@ -100,6 +100,7 @@ window.handleSearch = () => {
     const input = document.getElementById('search-input');
     const clearBtn = document.getElementById('search-clear-btn');
     const keyword = input.value;
+    document.querySelector('.search-field-shell')?.classList.toggle('has-search-value', keyword.length > 0);
 
     if (keyword.length > 0) clearBtn.classList.remove('hidden');
     else clearBtn.classList.add('hidden');
@@ -110,6 +111,7 @@ window.handleSearch = () => {
 window.clearSearch = () => {
     const input = document.getElementById('search-input');
     input.value = '';
+    document.querySelector('.search-field-shell')?.classList.remove('has-search-value');
     document.getElementById('search-clear-btn').classList.add('hidden');
     renderDailyList(globalData);
 };
