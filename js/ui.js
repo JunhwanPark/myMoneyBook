@@ -3,6 +3,23 @@
 // ==========================================
 window.currentAppMode = 'LEDGER';
 
+window.updateSeasonalHeaderEffect = () => {
+    const header = document.querySelector('#main-app > div:first-child');
+    if (!header) return;
+    const month = new Date().getMonth();
+    const season = month <= 1 || month === 11
+        ? 'winter'
+        : month <= 4
+          ? 'spring'
+          : month <= 7
+            ? 'summer'
+            : 'autumn';
+    header.classList.remove('season-spring', 'season-summer', 'season-autumn', 'season-winter');
+    header.classList.add(`season-${season}`);
+};
+
+window.updateSeasonalHeaderEffect();
+
 window.isDarkModeEnabled = () => document.documentElement.classList.contains('dark-mode');
 
 window.syncDarkModeControls = () => {

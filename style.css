@@ -120,6 +120,89 @@ nav {
     box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
 }
 
+#main-app > div:first-child[class*='season-'] {
+    overflow: hidden;
+}
+
+#main-app > div:first-child[class*='season-']::after {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    inset: -24px 0 0;
+    pointer-events: none;
+    opacity: 0.45;
+    background-repeat: repeat;
+    animation: seasonal-header-drift 11s linear infinite;
+}
+
+#main-app > div:first-child.season-winter::after {
+    background-image:
+        radial-gradient(1.5px 1.5px at 18px 24px, rgb(255 255 255 / 90%) 98%, transparent),
+        radial-gradient(1px 1px at 72px 54px, rgb(255 255 255 / 85%) 98%, transparent),
+        radial-gradient(2px 2px at 132px 18px, rgb(255 255 255 / 80%) 98%, transparent),
+        radial-gradient(1.5px 1.5px at 188px 45px, rgb(255 255 255 / 85%) 98%, transparent),
+        radial-gradient(1px 1px at 244px 30px, rgb(255 255 255 / 90%) 98%, transparent);
+    background-size: 280px 72px;
+}
+
+#main-app > div:first-child.season-spring::after {
+    opacity: 0.5;
+    background-image:
+        radial-gradient(ellipse 2px 3px at 22px 18px, #ffd9e7 95%, transparent),
+        radial-gradient(ellipse 2px 3px at 80px 49px, #fff1c7 95%, transparent),
+        radial-gradient(ellipse 2px 3px at 146px 26px, #ffc9dd 95%, transparent),
+        radial-gradient(ellipse 2px 3px at 208px 56px, #fff1c7 95%, transparent),
+        radial-gradient(ellipse 2px 3px at 264px 15px, #ffd9e7 95%, transparent);
+    background-size: 300px 78px;
+    animation-duration: 13s;
+}
+
+#main-app > div:first-child.season-summer::after {
+    opacity: 0.38;
+    background-image:
+        radial-gradient(2px 2px at 28px 22px, #fff3bd 95%, transparent),
+        radial-gradient(1px 1px at 96px 53px, #ffffff 95%, transparent),
+        radial-gradient(2px 2px at 162px 17px, #fff3bd 95%, transparent),
+        radial-gradient(1px 1px at 224px 42px, #ffffff 95%, transparent),
+        radial-gradient(1.5px 1.5px at 276px 62px, #fff3bd 95%, transparent);
+    background-size: 310px 76px;
+    animation: seasonal-summer-glimmer 4.5s ease-in-out infinite alternate;
+}
+
+#main-app > div:first-child.season-autumn::after {
+    opacity: 0.5;
+    background-image:
+        radial-gradient(ellipse 3px 2px at 24px 20px, #f6c27a 95%, transparent),
+        radial-gradient(ellipse 2px 3px at 83px 51px, #e9a36b 95%, transparent),
+        radial-gradient(ellipse 3px 2px at 148px 27px, #f2d18b 95%, transparent),
+        radial-gradient(ellipse 2px 3px at 210px 58px, #d98962 95%, transparent),
+        radial-gradient(ellipse 3px 2px at 267px 15px, #f6c27a 95%, transparent);
+    background-size: 300px 78px;
+    animation-duration: 15s;
+}
+
+#main-app > div:first-child[class*='season-'] > * {
+    position: relative;
+    z-index: 1;
+}
+
+@keyframes seasonal-header-drift {
+    from { background-position: 0 -72px; }
+    to { background-position: 24px 72px; }
+}
+
+@keyframes seasonal-summer-glimmer {
+    from { background-position: 0 0; }
+    to { background-position: 12px 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #main-app > div:first-child[class*='season-']::after {
+        animation: none;
+        background-position: 0 0;
+    }
+}
+
 .nav-btn.text-primary {
     font-weight: 700;
 }
