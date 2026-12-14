@@ -679,19 +679,44 @@ window.saveDeposit = () => {
         });
 };
 
-window.deleteDeposit = () => {
+window.deleteDeposit = async () => {
     if (!confirm('이 상품을 삭제하시겠습니까?')) return;
     window.setSyncStatus('syncing');
     const id = document.getElementById('dep-input-id').value;
+    const deletedDeposit = window.globalDeposits.find((deposit) => String(deposit.ID) === String(id));
     closeDepositModal();
 
     window.globalDeposits = window.globalDeposits.filter((d) => d.ID !== id);
     renderAssetsList();
 
-    fetch(GAS_URL, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'delete_deposit', token: window.googleAuthToken, id: id }),
-    }).then(() => loadDailyRecords(true));
+    try {
+        const response = await fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'delete_deposit', token: window.googleAuthToken, id }),
+        });
+        const result = await response.json();
+        if (!response.ok || result.status !== 'success') {
+            throw new Error(result.message || `HTTP ${response.status}`);
+        }
+
+        window.updateCachedAssetData?.();
+        window.setSyncStatus('synced');
+        window.showToast('예적금을 삭제했습니다.', 'success');
+    } catch (error) {
+        console.error('예적금 삭제 실패:', error);
+        const syncSucceeded = await window.loadDailyRecords(true);
+        if (syncSucceeded) {
+            window.showToast('삭제 요청 후 서버 데이터를 다시 확인했습니다.');
+        } else {
+            if (deletedDeposit && !window.globalDeposits.some((deposit) => String(deposit.ID) === String(id))) {
+                window.globalDeposits.push(deletedDeposit);
+            }
+            renderAssetsList();
+            window.updateCachedAssetData?.();
+            window.setSyncStatus('error');
+            window.showToast('예적금 삭제에 실패했습니다. 다시 시도해 주세요.');
+        }
+    }
 };
 
 // ==========================================
@@ -925,19 +950,44 @@ window.saveDividend = () => {
         });
 };
 
-window.deleteDividend = () => {
+window.deleteDividend = async () => {
     if (!confirm('삭제하시겠습니까?')) return;
     window.setSyncStatus('syncing');
     const id = document.getElementById('div-input-id').value;
+    const deletedDividend = window.globalDividends.find((dividend) => String(dividend.ID) === String(id));
     closeDividendModal();
 
     window.globalDividends = window.globalDividends.filter((d) => d.ID !== id);
     renderDividendsList();
 
-    fetch(GAS_URL, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'delete_dividend', token: window.googleAuthToken, id: id }),
-    }).then(() => loadDailyRecords(true));
+    try {
+        const response = await fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'delete_dividend', token: window.googleAuthToken, id }),
+        });
+        const result = await response.json();
+        if (!response.ok || result.status !== 'success') {
+            throw new Error(result.message || `HTTP ${response.status}`);
+        }
+
+        window.updateCachedAssetData?.();
+        window.setSyncStatus('synced');
+        window.showToast('배당 기록을 삭제했습니다.', 'success');
+    } catch (error) {
+        console.error('배당 기록 삭제 실패:', error);
+        const syncSucceeded = await window.loadDailyRecords(true);
+        if (syncSucceeded) {
+            window.showToast('삭제 요청 후 서버 데이터를 다시 확인했습니다.');
+        } else {
+            if (deletedDividend && !window.globalDividends.some((dividend) => String(dividend.ID) === String(id))) {
+                window.globalDividends.push(deletedDividend);
+            }
+            renderDividendsList();
+            window.updateCachedAssetData?.();
+            window.setSyncStatus('error');
+            window.showToast('배당 기록 삭제에 실패했습니다. 다시 시도해 주세요.');
+        }
+    }
 };
 
 // ==========================================
