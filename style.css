@@ -297,6 +297,26 @@ nav {
     padding: 0 !important;
 }
 
+.daily-leader-badge {
+    flex: 0 0 auto;
+    padding: 2px 5px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+.daily-leader-expense {
+    border-color: #fecaca;
+    background: #fff1f2;
+    color: #dc2626;
+}
+.daily-leader-income {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #2563eb;
+}
 .calendar-payday-badge {
     display: inline-flex;
     align-items: center;
@@ -1512,6 +1532,16 @@ html.dark-mode .calendar-birthday-badge {
     background-color: #38232b;
 }
 
+html.dark-mode .daily-leader-expense {
+    border-color: #6b303b;
+    background: #3a242b;
+    color: #fda4af;
+}
+html.dark-mode .daily-leader-income {
+    border-color: #304d70;
+    background: #222f40;
+    color: #93c5fd;
+}
 html.dark-mode .fc-daygrid-event.calendar-expense-event {
     background-color: transparent !important;
 }

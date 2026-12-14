@@ -2,6 +2,31 @@
 // 📅 가계부 메인 내역 및 달력 렌더링 전용 (ledger.js)
 // ==========================================
 
+window.getMonthlyDailyLeaders = (data, monthPrefix) => {
+    const totalsByDate = new Map();
+    (data || []).forEach((item) => {
+        const date = String(item.Date || '').slice(0, 10);
+        if (!date.startsWith(monthPrefix)) return;
+        const amount = Number(item.Amount) || 0;
+        const totals = totalsByDate.get(date) || { income: 0, expense: 0 };
+        if (item.Type === 'income') totals.income += amount;
+        else if (item.Type === 'expense') totals.expense += amount;
+        totalsByDate.set(date, totals);
+    });
+
+    const datesForTop = (type) => {
+        const maxAmount = Math.max(0, ...[...totalsByDate.values()].map((totals) => totals[type]));
+        if (maxAmount <= 0) return new Set();
+        return new Set(
+            [...totalsByDate.entries()]
+                .filter(([, totals]) => totals[type] === maxAmount)
+                .map(([date]) => date)
+        );
+    };
+
+    return { expense: datesForTop('expense'), income: datesForTop('income') };
+};
+
 // 💡 월별 타이틀 갱신
 window.updateMonthTitles = function () {
     const year = currentDisplayDate.getFullYear();
@@ -130,6 +155,7 @@ window.renderDailyList = (data, searchKeyword = '') => {
 
     if (typeof updateMonthTitles === 'function') updateMonthTitles();
     const prefix = `${currentDisplayDate.getFullYear()}-${String(currentDisplayDate.getMonth() + 1).padStart(2, '0')}`;
+    const monthlyLeaders = window.getMonthlyDailyLeaders(data, prefix);
 
     let filtered = [];
     const isSearching = searchKeyword.trim().length > 0;
@@ -216,6 +242,10 @@ window.renderDailyList = (data, searchKeyword = '') => {
         const dailyExpense = itemsForDate
             .filter((item) => item.Type === 'expense')
             .reduce((sum, item) => sum + (Number(item.Amount) || 0), 0);
+        const leaderBadges = [
+            monthlyLeaders.expense.has(dateStr) ? '<span class="daily-leader-badge daily-leader-expense">🔥 지출 1위</span>' : '',
+            monthlyLeaders.income.has(dateStr) ? '<span class="daily-leader-badge daily-leader-income">📈 수입 1위</span>' : '',
+        ].join('');
         const isCollapsed = window.collapsedDailyDates.has(dateStr);
         const contentId = `daily-date-content-${dateStr.replace(/[^0-9-]/g, '')}`;
 
@@ -225,6 +255,7 @@ window.renderDailyList = (data, searchKeyword = '') => {
                 <button type="button" data-date="${dateStr}" aria-controls="${contentId}" aria-expanded="${!isCollapsed}" onclick="toggleDailyDateGroup(this)" class="w-full min-h-10 text-xs font-bold text-gray-500 flex items-center gap-1 text-left">
                     <span class="material-symbols-outlined text-[14px]">calendar_today</span>
                     <span class="flex-1">${displayDate}</span>
+                    ${leaderBadges}
                     <span data-daily-summary class="${isCollapsed ? 'flex' : 'hidden'} items-center gap-2 text-[10px] font-semibold">
                         ${dailyIncome !== 0 ? `<span class="text-blue-500">수입 ${formatMoney(dailyIncome)}</span>` : ''}
                         ${dailyExpense !== 0 ? `<span class="text-red-500">지출 ${formatMoney(dailyExpense)}</span>` : ''}
