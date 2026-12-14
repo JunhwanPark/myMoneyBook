@@ -1123,11 +1123,6 @@ window.openCombinedOwnerDetail = (owner, year) => {
         }
     });
 
-    // 💡 [버그 픽스 2] 안드로이드 물리 뒤로가기 버튼 대응 (가상의 주소 #detail 생성)
-    if (window.location.hash !== '#detail') {
-        history.pushState({ modalOpen: true }, '', '#detail');
-    }
-
     title.textContent = `${owner} 님의 금융소득`;
     subtitle.textContent = `${year}년 상세 내역`;
     container.innerHTML = '';
@@ -1222,24 +1217,7 @@ window.closeCombinedOwnerDetail = () => {
         .classList.add('translate-y-full');
     setTimeout(() => modal.classList.add('hidden'), 300);
 
-    // 2. 안드로이드 뒤로가기 방어막 해제 (주소창 꼬리표 제거)
-    if (window.location.hash === '#detail') {
-        history.back();
-    }
 };
-
-// 💡 안드로이드 스마트폰 '물리 취소(뒤로가기) 버튼' 감지 센서 (이것도 없다면 같이 추가해 주세요)
-window.addEventListener('popstate', () => {
-    const modal = document.getElementById('combined-owner-detail-modal');
-    // 뒤로가기를 눌러서 주소창에서 #detail이 사라졌는데, 모달은 떠있다면? 닫아줍니다!
-    if (modal && !modal.classList.contains('hidden') && window.location.hash !== '#detail') {
-        modal.classList.add('opacity-0');
-        document
-            .getElementById('combined-owner-detail-modal-content')
-            .classList.add('translate-y-full');
-        setTimeout(() => modal.classList.add('hidden'), 300);
-    }
-});
 
 // ==========================================
 // 📊 5. 통합 금융소득 차트
