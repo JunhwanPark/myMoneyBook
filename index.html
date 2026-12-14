@@ -712,6 +712,31 @@
                 </div>
             </div>
 
+            <button id="local-assistant-launcher" type="button" onclick="toggleLocalAssistant()" aria-label="가족 데이터 도우미 열기" aria-expanded="false" aria-controls="local-assistant-panel">
+                <span class="material-symbols-outlined">chat_bubble</span>
+            </button>
+            <section id="local-assistant-panel" class="hidden" role="dialog" aria-modal="false" aria-labelledby="local-assistant-title">
+                <header class="assistant-header">
+                    <div>
+                        <h2 id="local-assistant-title">가족 데이터 도우미</h2>
+                        <p>기기에 동기화된 자료로 답해요</p>
+                    </div>
+                    <button type="button" onclick="toggleLocalAssistant(false)" aria-label="대화창 닫기" class="assistant-close"><span class="material-symbols-outlined">close</span></button>
+                </header>
+                <div id="local-assistant-messages" class="assistant-messages" role="log" aria-live="polite" aria-relevant="additions">
+                    <div class="assistant-message assistant-message--bot">안녕하세요! 우리 가족의 가계부·자산·생활기록을 물어보세요.</div>
+                    <div class="assistant-suggestions">
+                        <button type="button" onclick="askLocalAssistant('이번 달 지출이 가장 큰 카테고리는 뭐야?')">이번 달 지출 1위</button>
+                        <button type="button" onclick="askLocalAssistant('이번 달에 가장 많이 쓴 항목은 뭐야?')">가장 많이 쓴 항목</button>
+                        <button type="button" onclick="askLocalAssistant('올해 배당금은 얼마야?')">올해 배당금</button>
+                    </div>
+                </div>
+                <form id="local-assistant-form" class="assistant-input-row">
+                    <input id="local-assistant-input" type="text" autocomplete="off" placeholder="궁금한 내용을 입력하세요" aria-label="도우미에게 질문" maxlength="180" />
+                    <button type="submit" aria-label="질문 보내기"><span class="material-symbols-outlined">send</span></button>
+                </form>
+            </section>
+
             <nav
                 class="bg-white border-t border-gray-200 flex justify-between items-center pb-2 pt-2 z-10"
             >
@@ -1621,6 +1646,7 @@
         <script src="js/modals.js"></script>
         <script src="js/ledger.js"></script>
         <script src="js/life.js"></script>
+        <script src="js/assistant.js"></script>
         <script src="js/ui.js"></script>
         <script src="js/report.js"></script>
         <script src="js/app.js"></script>

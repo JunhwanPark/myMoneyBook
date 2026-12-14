@@ -600,6 +600,7 @@ document.addEventListener('DOMContentLoaded', window.initCountryByTimezone);
         'asset-owner-detail-modal',
         'combined-owner-detail-modal',
         'monthly-family-report',
+        'local-assistant-panel',
     ];
 
     const observer = new MutationObserver((mutations) => {
@@ -677,6 +678,8 @@ document.addEventListener('DOMContentLoaded', window.initCountryByTimezone);
                 typeof closeMonthlyFamilyReport === 'function'
             )
                 closeMonthlyFamilyReport();
+            else if (topModalId === 'local-assistant-panel')
+                window.toggleLocalAssistant(false);
         }
     });
 })();

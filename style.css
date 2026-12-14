@@ -384,6 +384,207 @@ nav {
     backdrop-filter: blur(8px);
 }
 
+/* 기기 안의 자료만 조회하는 가족 대화 도우미 */
+#local-assistant-launcher {
+    position: fixed;
+    z-index: 30;
+    right: 14px;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    display: inline-flex;
+    align-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    justify-content: center;
+    border: 1px solid color-mix(in srgb, var(--theme-color) 38%, white);
+    border-radius: 999px;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--theme-color) 90%, white), var(--theme-color));
+    color: #fff;
+    font: inherit;
+    box-shadow: 0 5px 16px rgb(15 23 42 / 22%), inset 0 1px 0 rgb(255 255 255 / 28%);
+    cursor: pointer;
+}
+
+#local-assistant-launcher .material-symbols-outlined { font-size: 24px; }
+#local-assistant-launcher:focus-visible,
+#local-assistant-panel button:focus-visible,
+#local-assistant-panel input:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--theme-color) 40%, white);
+    outline-offset: 2px;
+}
+
+#local-assistant-panel {
+    position: fixed;
+    z-index: 31;
+    right: 12px;
+    bottom: calc(132px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    width: min(380px, calc(100vw - 24px));
+    height: min(500px, calc(100dvh - 170px - env(safe-area-inset-bottom)));
+    min-height: 280px;
+    overflow: hidden;
+    border: 1px solid #dbe1ea;
+    border-radius: 20px;
+    background: #fff;
+    color: #111827;
+    box-shadow: 0 18px 50px rgb(15 23 42 / 24%), inset 0 1px 0 #fff;
+}
+
+#main-app.spending-ticker-visible #local-assistant-launcher {
+    bottom: calc(128px + env(safe-area-inset-bottom));
+}
+#main-app.spending-ticker-visible #local-assistant-panel {
+    bottom: calc(182px + env(safe-area-inset-bottom));
+}
+
+#local-assistant-panel.hidden { display: none; }
+.assistant-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 16px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--theme-color) 10%, white), #fff);
+    border-bottom: 1px solid #e5e7eb;
+}
+.assistant-header h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.assistant-header p { margin: 3px 0 0; color: #6b7280; font-size: 12px; }
+.assistant-close {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 78%);
+    color: #4b5563;
+    cursor: pointer;
+}
+.assistant-messages {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 0;
+    padding: 14px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.assistant-message {
+    max-width: 92%;
+    padding: 10px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 15px 15px 15px 5px;
+    background: #f3f4f6;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+.assistant-message--user {
+    align-self: flex-end;
+    border-color: color-mix(in srgb, var(--theme-color) 28%, white);
+    border-radius: 15px 15px 5px 15px;
+    background: color-mix(in srgb, var(--theme-color) 11%, white);
+}
+.assistant-suggestions { display: flex; flex-wrap: wrap; gap: 7px; }
+.assistant-suggestions button {
+    padding: 7px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 999px;
+    background: #fff;
+    color: #374151;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.assistant-input-row {
+    display: flex;
+    gap: 8px;
+    padding: 11px;
+    border-top: 1px solid #e5e7eb;
+    background: #fff;
+}
+.assistant-input-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 12px;
+    background: #fff;
+    color: #111827;
+    font: inherit;
+    font-size: 14px;
+}
+.assistant-input-row button {
+    display: grid;
+    flex: 0 0 42px;
+    place-items: center;
+    border: 0;
+    border-radius: 12px;
+    background: var(--theme-color);
+    color: #fff;
+    cursor: pointer;
+}
+
+html.dark-mode #local-assistant-panel {
+    border-color: #343b48;
+    background: #1c222c;
+    color: #f3f4f6;
+    box-shadow: 0 18px 50px rgb(0 0 0 / 42%), inset 0 1px 0 rgb(255 255 255 / 5%);
+}
+html.dark-mode .assistant-header {
+    border-color: #343b48;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--theme-color) 20%, #1c222c), #1c222c);
+}
+html.dark-mode .assistant-header p { color: #a1a1aa; }
+html.dark-mode .assistant-close,
+html.dark-mode .assistant-suggestions button {
+    border: 1px solid #3d4653;
+    background: #29313d;
+    color: #e5e7eb;
+}
+html.dark-mode .assistant-message {
+    border-color: #343b48;
+    background: #29313d;
+    color: #f3f4f6;
+}
+html.dark-mode .assistant-message--user {
+    border-color: color-mix(in srgb, var(--theme-color) 45%, #343b48);
+    background: color-mix(in srgb, var(--theme-color) 20%, #1c222c);
+}
+html.dark-mode .assistant-input-row {
+    border-color: #343b48;
+    background: #1c222c;
+}
+html.dark-mode .assistant-input-row input {
+    border-color: #4b5563;
+    background: #111318;
+    color: #f3f4f6;
+}
+
+@media (min-width: 740px) and (max-width: 1023px) and (orientation: landscape) {
+    #local-assistant-launcher { right: 178px; bottom: 18px; }
+    #local-assistant-panel { right: 170px; bottom: 76px; }
+    #main-app.spending-ticker-visible #local-assistant-launcher { bottom: 72px; }
+    #main-app.spending-ticker-visible #local-assistant-panel { bottom: 130px; }
+}
+
+@media (min-width: 1024px) {
+    #local-assistant-launcher {
+        right: max(238px, calc((100vw - 1600px) / 2 + 238px));
+        bottom: 18px;
+    }
+    #local-assistant-panel {
+        right: max(230px, calc((100vw - 1600px) / 2 + 230px));
+        bottom: 76px;
+    }
+    #main-app.spending-ticker-visible #local-assistant-launcher { bottom: 70px; }
+    #main-app.spending-ticker-visible #local-assistant-panel { bottom: 128px; }
+}
+
 .spending-ticker.hidden {
     display: none;
 }
