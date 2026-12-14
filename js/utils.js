@@ -1,6 +1,16 @@
 window.showLoader = () => document.getElementById('global-loader')?.classList.remove('hidden');
 window.hideLoader = () => document.getElementById('global-loader')?.classList.add('hidden');
 
+window.readStoredArraySetting = (key) => {
+    try {
+        const value = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(value) ? value : [];
+    } catch (error) {
+        console.warn(`저장된 설정(${key})을 읽지 못해 기본값을 사용합니다.`, error);
+        return [];
+    }
+};
+
 // 화폐 단위 포맷팅
 window.formatMoney = (amount) => {
     const num = Number(amount);

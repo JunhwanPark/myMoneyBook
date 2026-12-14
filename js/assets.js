@@ -486,7 +486,7 @@ window.openDepositModal = (id = null) => {
         if (!el) return;
 
         const orderKey = 'assetOrder_' + type;
-        const savedOrder = JSON.parse(localStorage.getItem(orderKey)) || [];
+        const savedOrder = window.readStoredArraySetting(orderKey);
 
         // 1. 설정에서 등록한 카테고리 불러오기
         let baseCategories = [];
@@ -819,7 +819,7 @@ window.openDividendModal = (id = null) => {
         if (!el) return;
 
         const orderKey = 'assetOrder_' + type;
-        const savedOrder = JSON.parse(localStorage.getItem(orderKey)) || [];
+        const savedOrder = window.readStoredArraySetting(orderKey);
 
         let baseCategories = [];
         if (typeof globalCategories !== 'undefined') {

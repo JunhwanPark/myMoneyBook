@@ -20,7 +20,7 @@ window.renderCategoryDropdown = (type) => {
     if (!select) return;
     select.innerHTML = '<option value="">카테고리 선택</option>';
 
-    const savedOrder = JSON.parse(localStorage.getItem('categoryOrder')) || [];
+    const savedOrder = window.readStoredArraySetting('categoryOrder');
 
     globalCategories
         .filter((c) => c.Type === type)
@@ -242,7 +242,7 @@ window.openCategoryModal = () => {
     const container = document.getElementById('category-list-container');
     container.innerHTML = '';
 
-    const savedOrder = JSON.parse(localStorage.getItem('categoryOrder')) || [];
+    const savedOrder = window.readStoredArraySetting('categoryOrder');
     const sortedCategories = [...globalCategories].sort((a, b) => {
         const idxA = savedOrder.indexOf(a.Value);
         const idxB = savedOrder.indexOf(b.Value);
