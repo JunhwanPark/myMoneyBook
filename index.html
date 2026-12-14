@@ -122,7 +122,10 @@
             <main class="flex-1 overflow-y-auto p-4 pb-4 no-scrollbar">
                 <section id="view-daily" class="tab-content active">
                     <div class="flex justify-between items-center mb-4">
-                        <h2 class="text-md font-semibold text-gray-700">월 내역</h2>
+                        <div>
+                            <h2 class="text-md font-semibold text-gray-700">월 내역</h2>
+                            <p class="text-[10px] text-gray-400 mt-0.5">수입과 지출을 날짜별로 모아봐요</p>
+                        </div>
                         <div id="daily-total-expense" class="text-primary font-bold text-lg"></div>
                     </div>
 
@@ -192,7 +195,10 @@
 
                 <section id="view-monthly" class="tab-content">
                     <div class="flex justify-between items-center mb-4">
-                        <h2 class="text-md font-semibold text-gray-700">월 달력</h2>
+                        <div>
+                            <h2 class="text-md font-semibold text-gray-700">월 달력</h2>
+                            <p class="text-[10px] text-gray-400 mt-0.5">날짜별 흐름을 한눈에 살펴보세요</p>
+                        </div>
                     </div>
 
                     <div
@@ -279,7 +285,10 @@
 
                 <section id="view-stats" class="tab-content">
                     <div class="flex justify-between items-end mb-4">
-                        <h2 class="text-md font-semibold text-gray-700">통계</h2>
+                        <div>
+                            <h2 class="text-md font-semibold text-gray-700">통계</h2>
+                            <p class="text-[10px] text-gray-400 mt-0.5">소비와 수입의 흐름을 숫자로 확인해요</p>
+                        </div>
                         <div class="flex rounded-lg bg-gray-100 p-0.5 text-[10px] font-bold">
                             <button id="stats-period-month" onclick="setStatsPeriod('month')" class="rounded-md bg-white px-3 py-1 text-gray-800 shadow-sm">월별</button>
                             <button id="stats-period-year" onclick="setStatsPeriod('year')" class="rounded-md px-3 py-1 text-gray-400">연간</button>
@@ -401,7 +410,10 @@
 
                 <section id="view-assets" class="tab-content">
                     <div class="flex justify-between items-end mb-4">
-                        <h2 class="text-md font-semibold text-gray-700">운용중인 예적금</h2>
+                        <div>
+                            <h2 class="text-md font-semibold text-gray-700">운용중인 예적금</h2>
+                            <p class="text-[10px] text-gray-400 mt-0.5">예치금과 다가오는 만기를 확인해요</p>
+                        </div>
                         <div class="flex gap-1 bg-gray-100 p-0.5 rounded-lg shrink-0">
                             <button
                                 id="btn-sort-end"
@@ -430,7 +442,10 @@
 
                 <section id="view-assets-dividends" class="tab-content">
                     <div class="flex justify-between items-end mb-4">
-                        <h2 class="text-md font-semibold text-gray-700">배당금 관리</h2>
+                        <div>
+                            <h2 class="text-md font-semibold text-gray-700">배당금 관리</h2>
+                            <p class="text-[10px] text-gray-400 mt-0.5">가족의 배당 수령 내역을 모아봐요</p>
+                        </div>
                         <select
                             id="dividend-year-select"
                             onchange="renderDividendsList()"
@@ -451,7 +466,10 @@
 
                 <section id="view-assets-stats" class="tab-content">
                     <div class="flex justify-between items-end mb-4">
-                        <h2 class="text-md font-semibold text-gray-700">통합 금융소득 통계</h2>
+                        <div>
+                            <h2 class="text-md font-semibold text-gray-700">통합 금융소득 통계</h2>
+                            <p class="text-[10px] text-gray-400 mt-0.5">명의자별 금융소득과 기준을 확인해요</p>
+                        </div>
                         <select
                             id="combined-stats-year-select"
                             onchange="renderCombinedAssetsStats()"
@@ -488,7 +506,10 @@
 
                 <section id="view-life-trends" class="tab-content">
                     <div class="flex justify-between items-center mb-4">
-                        <h2 class="text-md font-semibold text-gray-700">기록 추이</h2>
+                        <div>
+                            <h2 class="text-md font-semibold text-gray-700">기록 추이</h2>
+                            <p class="text-[10px] text-gray-400 mt-0.5">시간이 쌓이며 달라지는 모습을 살펴보세요</p>
+                        </div>
                         <select id="life-trend-type-select" onchange="renderLifeTrend()" class="max-w-[150px] bg-white border border-gray-200 text-xs font-bold text-gray-600 px-2 py-2 rounded-xl outline-none"></select>
                     </div>
                     <div id="life-trend-summary" class="mb-3"></div>
@@ -511,7 +532,10 @@
 
                 <section id="view-settings" class="tab-content">
                     <div class="flex justify-between items-center mb-4">
-                        <h2 class="text-md font-semibold text-gray-700">설정</h2>
+                        <div>
+                            <h2 class="text-md font-semibold text-gray-700">설정</h2>
+                            <p class="text-[10px] text-gray-400 mt-0.5">가계부 환경과 관리 항목을 설정해요</p>
+                        </div>
                         <div class="flex items-center gap-1.5">
                             <button type="button" data-dark-mode-toggle onclick="toggleDarkMode()" aria-pressed="false" class="h-9 bg-white border border-gray-100 rounded-lg px-2.5 flex items-center gap-1 shadow-sm transition">
                                 <span data-dark-mode-icon class="material-symbols-outlined text-[17px] text-gray-500">dark_mode</span>
@@ -569,7 +593,10 @@
 
                 <section id="view-assets-settings" class="tab-content">
                     <div class="flex justify-between items-center mb-4">
-                        <h2 class="text-md font-semibold text-gray-700">자산 설정</h2>
+                        <div>
+                            <h2 class="text-md font-semibold text-gray-700">자산 설정</h2>
+                            <p class="text-[10px] text-gray-400 mt-0.5">자산 기록에 사용할 목록을 관리해요</p>
+                        </div>
                         <div class="flex items-center gap-1.5">
                             <button type="button" data-dark-mode-toggle onclick="toggleDarkMode()" aria-pressed="false" class="h-9 bg-white border border-gray-100 rounded-lg px-2.5 flex items-center gap-1 shadow-sm transition">
                                 <span data-dark-mode-icon class="material-symbols-outlined text-[17px] text-gray-500">dark_mode</span>
