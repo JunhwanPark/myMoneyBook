@@ -285,8 +285,12 @@ window.loadDailyRecords = async (isSilent = false) => {
             console.log('[Load] 데이터 변경 중에 시작된 이전 동기화 응답을 무시합니다.');
             return false;
         }
-        // 💡 2. 통신에 성공하면 최신 데이터를 로컬 스토리지에 조용히 덮어씌워 둡니다 (다음 접속을 위해)
-        localStorage.setItem(cacheKey, JSON.stringify(result));
+        // 캐시 저장 공간이 부족해도 서버에서 받은 최신 자료는 화면에 반영합니다.
+        try {
+            localStorage.setItem(cacheKey, JSON.stringify(result));
+        } catch (cacheError) {
+            console.warn('최신 자료를 기기에 캐시하지 못했습니다.', cacheError);
+        }
 
         window.applyLoadedData(result, currentCountry);
 
