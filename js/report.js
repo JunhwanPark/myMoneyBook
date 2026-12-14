@@ -119,7 +119,7 @@ const renderLedgerReportCard = (country, data, isComparablePeriod) => {
         : '없음';
 
     return `
-        <article class="min-w-0 rounded-xl border ${cardTone} p-3 shadow-sm">
+        <article class="report-embossed-card min-w-0 rounded-xl border ${cardTone} p-3 shadow-sm">
             <div class="flex items-center justify-between gap-1.5 mb-2.5 min-w-0 min-h-7">
                 <h4 class="text-xs font-black text-gray-800 min-w-0">${country === 'CN' ? '🇨🇳' : '🇰🇷'} ${label} 가계부</h4>
                 <div class="flex items-center gap-1.5 shrink-0">
@@ -132,12 +132,12 @@ const renderLedgerReportCard = (country, data, isComparablePeriod) => {
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-2">
-                <div class="rounded-lg border border-blue-200 bg-white px-2 py-2 min-w-0">
+                <div class="report-embossed-card rounded-lg border border-blue-200 bg-white px-2 py-2 min-w-0">
                     <p class="text-[9px] font-bold text-blue-600">수입</p>
                     <p class="text-xs font-black text-gray-800 truncate mt-0.5">${displayMoney(data.income)}</p>
                     <p class="text-[9px] font-semibold ${incomeDifference >= 0 ? 'text-blue-600' : 'text-red-500'} truncate mt-0.5">${comparison} ${incomeDifference > 0 ? '+' : incomeDifference < 0 ? '−' : ''}${displayMoney(Math.abs(incomeDifference))}</p>
                 </div>
-                <div class="rounded-lg border border-red-200 bg-white px-2 py-2 min-w-0">
+                <div class="report-embossed-card rounded-lg border border-red-200 bg-white px-2 py-2 min-w-0">
                     <p class="text-[9px] font-bold text-red-500">지출</p>
                     <p class="text-xs font-black text-gray-800 truncate mt-0.5">${displayMoney(data.expense)}</p>
                     <p class="text-[9px] font-semibold ${expenseDifference <= 0 ? 'text-blue-600' : 'text-red-500'} truncate mt-0.5">${comparison} ${expenseDifference > 0 ? '+' : expenseDifference < 0 ? '−' : ''}${displayMoney(Math.abs(expenseDifference))}</p>
@@ -191,7 +191,7 @@ const renderAssetsReport = (period) => {
             ${reportSectionTitle('savings', '자산 기록', '예적금·배당 시트에 등록된 내용 기준 · 원화')}
             <div class="grid grid-cols-2 gap-2">
                 ${metrics.map((metric) => `
-                    <div class="rounded-xl border border-emerald-100 bg-emerald-50 p-3 shadow-sm min-w-0">
+                    <div class="report-embossed-card rounded-xl border border-emerald-100 bg-emerald-50 p-3 shadow-sm min-w-0">
                         <p class="text-[9px] font-bold text-gray-500">${metric.label}</p>
                         <p class="text-sm font-black text-emerald-700 truncate mt-1">${reportMoney(metric.amount, 'KR')}</p>
                         <p class="text-[9px] text-gray-400 mt-0.5">${metric.detail}</p>
@@ -250,7 +250,7 @@ const renderLifeReport = (period) => {
         }
 
         return `
-            <article class="rounded-xl border border-teal-100 bg-teal-50 p-3 shadow-sm min-w-0">
+            <article class="report-embossed-card rounded-xl border border-teal-100 bg-teal-50 p-3 shadow-sm min-w-0">
                 <div class="flex items-center justify-between gap-2">
                     <h4 class="text-xs font-black text-gray-800 truncate">${reportEscape(type.Name)}</h4>
                     <span class="text-[9px] text-gray-400 shrink-0">이달 ${monthRecords.length}건</span>

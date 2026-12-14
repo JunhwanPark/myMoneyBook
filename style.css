@@ -88,6 +88,31 @@ body.font-sans {
     background-color: var(--theme-light) !important;
 }
 
+/* 공통 카드 표면에 약한 하이라이트와 깊이를 주어 플랫한 느낌을 완화합니다. */
+#main-app .bg-white.rounded-xl.shadow-sm,
+#main-app .bg-white.rounded-2xl.shadow-sm,
+#main-app .bg-white.rounded-3xl.shadow-sm {
+    border-color: #e5e7eb;
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 90%),
+        0 1px 2px rgb(31 41 55 / 7%),
+        0 4px 10px rgb(31 41 55 / 4%);
+}
+
+#main-app .asset-deposit-card {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 90%),
+        0 1px 2px rgb(31 41 55 / 7%),
+        0 4px 10px rgb(31 41 55 / 4%);
+}
+
+.report-embossed-card {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 72%),
+        0 1px 2px rgb(31 41 55 / 7%),
+        0 4px 10px rgb(31 41 55 / 4%);
+}
+
 /* ==========================================
    4. 하단 네비게이션 및 헤더
    ========================================== */
@@ -529,6 +554,31 @@ html.dark-mode main {
 
 html.dark-mode .bg-white {
     background-color: #1c222c !important;
+}
+
+html.dark-mode #main-app .bg-white.rounded-xl.shadow-sm,
+html.dark-mode #main-app .bg-white.rounded-2xl.shadow-sm,
+html.dark-mode #main-app .bg-white.rounded-3xl.shadow-sm {
+    border-color: #343b48;
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 5%),
+        0 2px 5px rgb(0 0 0 / 20%),
+        0 7px 16px rgb(0 0 0 / 12%);
+}
+
+html.dark-mode #main-app .asset-deposit-card {
+    border-color: #343b48;
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 5%),
+        0 2px 5px rgb(0 0 0 / 20%),
+        0 7px 16px rgb(0 0 0 / 12%);
+}
+
+html.dark-mode .report-embossed-card {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 6%),
+        0 2px 5px rgb(0 0 0 / 20%),
+        0 7px 16px rgb(0 0 0 / 12%);
 }
 
 html.dark-mode .bg-gray-50 {

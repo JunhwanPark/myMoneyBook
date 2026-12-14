@@ -426,7 +426,7 @@ window.renderAssetsList = () => {
         currentYearList.insertAdjacentHTML(
             'beforeend',
             `
-            <div onclick="openDepositModal('${d.ID}')" class="bg-white px-2.5 py-1.5 rounded-xl border border-gray-100 cursor-pointer hover:bg-gray-50 active:bg-gray-100 transition mb-1.5 ${opacityClass}">
+            <div onclick="openDepositModal('${d.ID}')" class="asset-deposit-card bg-white px-2.5 py-1.5 rounded-xl border border-gray-100 cursor-pointer hover:bg-gray-50 active:bg-gray-100 transition mb-1.5 ${opacityClass}">
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex min-w-0 items-center gap-1.5">
                         <span class="shrink-0 inline-flex items-center gap-1 rounded-md ${isClosed ? (isCanceled ? 'bg-red-50 border-red-200 text-red-600' : 'bg-gray-100 border-gray-300 text-gray-500') : isDue ? 'bg-amber-50 border-amber-300 text-amber-700' : 'bg-emerald-50 border-emerald-200 text-emerald-800'} border px-1.5 py-0.5 text-[9px] font-extrabold font-mono tabular-nums shadow-sm ${isDue ? 'ring-1 ring-amber-200' : ''}" ${isClosed ? `title="${isCanceled ? '중도해지' : '만기수령'} 완료"` : isDue ? 'title="만기 도래 · 확인 필요"' : ''}>
