@@ -426,20 +426,20 @@ window.renderAssetsList = () => {
         currentYearList.insertAdjacentHTML(
             'beforeend',
             `
-            <div onclick="openDepositModal('${d.ID}')" class="asset-deposit-card bg-white px-2.5 py-1.5 rounded-xl border border-gray-100 cursor-pointer hover:bg-gray-50 active:bg-gray-100 transition mb-1.5 ${opacityClass}">
+            <div class="asset-deposit-card bg-white px-2.5 py-1.5 rounded-xl border border-gray-100 cursor-pointer hover:bg-gray-50 active:bg-gray-100 transition mb-1.5 ${opacityClass}">
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex min-w-0 items-center gap-1.5">
                         <span class="shrink-0 inline-flex items-center gap-1 rounded-md ${isClosed ? (isCanceled ? 'bg-red-50 border-red-200 text-red-600' : 'bg-gray-100 border-gray-300 text-gray-500') : isDue ? 'bg-amber-50 border-amber-300 text-amber-700' : 'bg-emerald-50 border-emerald-200 text-emerald-800'} border px-1.5 py-0.5 text-[9px] font-extrabold font-mono tabular-nums shadow-sm ${isDue ? 'ring-1 ring-amber-200' : ''}" ${isClosed ? `title="${isCanceled ? '중도해지' : '만기수령'} 완료"` : isDue ? 'title="만기 도래 · 확인 필요"' : ''}>
                             <span class="${isClosed ? 'line-through decoration-current' : ''}">${depositIndices.get(d.ID) || ''}</span>
                             ${isClosed ? `<span class="text-[10px] leading-none" aria-label="${isCanceled ? '중도해지' : '만기수령'} 완료">${isCanceled ? '×' : '✓'}</span>` : isDue ? '<span class="text-[11px] leading-none">!</span>' : ''}
                         </span>
-                        <p class="min-w-0 text-xs font-black text-gray-800 truncate">${d.은행} <span class="font-medium text-gray-500">${d.종류}</span></p>
+                        <p class="min-w-0 text-xs font-black text-gray-800 truncate">${escapeHTML(d.은행)} <span class="font-medium text-gray-500">${escapeHTML(d.종류)}</span></p>
                     </div>
                     <span class="shrink-0 text-[10px] font-black text-emerald-700">연 ${Number(d.이율).toFixed(2)}%</span>
                 </div>
                 <div class="flex items-center gap-1 mt-1 mb-1.5">
-                    <span class="text-[8px] font-bold text-blue-600 bg-blue-50 px-1 py-0.5 rounded">${d.명의자}</span>
-                    ${d.과세여부 ? `<span class="text-[8px] font-bold text-gray-500 bg-gray-50 px-1 py-0.5 rounded">${d.과세여부}</span>` : ''}
+                    <span class="text-[8px] font-bold text-blue-600 bg-blue-50 px-1 py-0.5 rounded">${escapeHTML(d.명의자)}</span>
+                    ${d.과세여부 ? `<span class="text-[8px] font-bold text-gray-500 bg-gray-50 px-1 py-0.5 rounded">${escapeHTML(d.과세여부)}</span>` : ''}
                     ${statusBadge}
                 </div>
                 <div class="grid grid-cols-3 gap-1 py-1.5 border-y border-gray-100">
@@ -457,12 +457,13 @@ window.renderAssetsList = () => {
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-2 mt-1.5 text-[9px] font-medium text-gray-500">
-                    <span class="truncate">가입 ${d.가입일}</span>
-                    <span class="truncate text-right">만기 ${d.만기일}</span>
+                    <span class="truncate">가입 ${escapeHTML(d.가입일)}</span>
+                    <span class="truncate text-right">만기 ${escapeHTML(d.만기일)}</span>
                 </div>
             </div>
         `
         );
+        currentYearList.lastElementChild?.addEventListener('click', () => window.openDepositModal(d.ID));
     });
     if (currentYearGroup !== null) listContainer.insertAdjacentHTML('beforeend', '</div></details>');
 };
@@ -522,10 +523,8 @@ window.openDepositModal = (id = null) => {
             return a.Label.localeCompare(b.Label);
         });
 
-        el.innerHTML = `<option value="">${placeholder}</option>`;
-        options.forEach((c) =>
-            el.insertAdjacentHTML('beforeend', `<option value="${c.Label}">${c.Label}</option>`)
-        );
+        el.replaceChildren(new Option(placeholder, ''));
+        options.forEach((category) => el.add(new Option(category.Label, category.Label)));
     };
 
     safeRenderSelect('dep-input-bank', 'asset_bank', '은행 선택');
@@ -734,7 +733,7 @@ window.renderDividendsList = () => {
             <div class="bg-white p-2.5 rounded-lg shadow-sm border border-gray-100 min-w-0">
                 <div class="flex items-center gap-1 min-w-0">
                     <span class="material-symbols-outlined text-[14px] text-gray-400 shrink-0">person</span>
-                    <span class="text-xs font-bold text-gray-800 truncate">${owner}</span>
+                    <span class="text-xs font-bold text-gray-800 truncate">${escapeHTML(owner)}</span>
                 </div>
                 <div class="space-y-1 mt-1.5 pt-1.5 border-t border-gray-50">
                     <div class="flex justify-between items-center gap-1 text-[9px]">
@@ -757,13 +756,13 @@ window.renderDividendsList = () => {
         listContainer.insertAdjacentHTML(
             'beforeend',
             `
-            <div onclick="openDividendModal('${d.ID}')" class="bg-emerald-50 px-2.5 py-1.5 rounded-xl border border-emerald-100 flex justify-between items-center cursor-pointer hover:bg-emerald-100 active:bg-emerald-100 active:scale-[0.99] transition">
+            <div class="bg-emerald-50 px-2.5 py-1.5 rounded-xl border border-emerald-100 flex justify-between items-center cursor-pointer hover:bg-emerald-100 active:bg-emerald-100 active:scale-[0.99] transition">
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 mb-0.5">
-                        <span class="text-sm font-black text-gray-800 truncate">${d.Stock}</span>
-                        <span class="text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">${d.Owner}</span>
+                        <span class="text-sm font-black text-gray-800 truncate">${escapeHTML(d.Stock)}</span>
+                        <span class="text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">${escapeHTML(d.Owner)}</span>
                     </div>
-                    <div class="text-[10px] text-gray-400 font-medium">${d.Date} • ${d.Broker}</div>
+                    <div class="text-[10px] text-gray-400 font-medium">${escapeHTML(d.Date)} • ${escapeHTML(d.Broker)}</div>
                 </div>
                 <div class="text-right shrink-0 ml-2">
                     <p class="text-[10px] text-gray-500 font-semibold mb-0.5">세전 +${Number(d.Gross).toLocaleString()}원</p>
@@ -772,6 +771,7 @@ window.renderDividendsList = () => {
             </div>
         `
         );
+        listContainer.lastElementChild?.addEventListener('click', () => window.openDividendModal(d.ID));
     });
 };
 
@@ -830,10 +830,8 @@ window.openDividendModal = (id = null) => {
             return a.Label.localeCompare(b.Label);
         });
 
-        el.innerHTML = `<option value="">${placeholder}</option>`;
-        options.forEach((c) =>
-            el.insertAdjacentHTML('beforeend', `<option value="${c.Label}">${c.Label}</option>`)
-        );
+        el.replaceChildren(new Option(placeholder, ''));
+        options.forEach((category) => el.add(new Option(category.Label, category.Label)));
     };
 
     safeRenderSelect('div-input-owner', 'asset_owner', '명의자 선택');
@@ -1015,13 +1013,13 @@ window.renderCombinedAssetsStats = () => {
             limitContainer.insertAdjacentHTML(
                 'beforeend',
                 `
-                <div onclick="openCombinedOwnerDetail('${owner}', ${selectedYear})" class="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 relative cursor-pointer active:scale-[0.98] transition hover:bg-gray-50">
+                <div class="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 relative cursor-pointer active:scale-[0.98] transition hover:bg-gray-50">
                     ${isWarning ? `<div class="absolute top-0 right-0 w-7 h-7 bg-red-50 text-red-500 rounded-bl-xl flex items-center justify-center shadow-sm"><span class="material-symbols-outlined text-[14px] font-black">priority_high</span></div>` : ''}
                     <div class="flex items-center gap-1 mb-1.5">
                         <span class="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
                             <span class="material-symbols-outlined text-gray-400 text-[11px]">person</span>
                         </span>
-                        <span class="font-black text-gray-800 text-[11px] truncate pr-4">${owner}</span>
+                        <span class="font-black text-gray-800 text-[11px] truncate pr-4">${escapeHTML(owner)}</span>
                     </div>
                     <div class="mb-2">
                         <p class="text-[14px] font-black ${isWarning ? 'text-red-500' : 'text-emerald-500'} tracking-tighter leading-none">
@@ -1048,6 +1046,7 @@ window.renderCombinedAssetsStats = () => {
                 </div>
             `
             );
+            limitContainer.lastElementChild?.addEventListener('click', () => window.openCombinedOwnerDetail(owner, selectedYear));
         });
     }
 
@@ -1079,8 +1078,8 @@ window.openCombinedOwnerDetail = (owner, year) => {
         history.pushState({ modalOpen: true }, '', '#detail');
     }
 
-    title.innerText = `${owner} 님의 금융소득`;
-    subtitle.innerText = `${year}년 상세 내역`;
+    title.textContent = `${owner} 님의 금융소득`;
+    subtitle.textContent = `${year}년 상세 내역`;
     container.innerHTML = '';
 
     const deposits = (window.globalDeposits || [])
@@ -1123,22 +1122,18 @@ window.openCombinedOwnerDetail = (owner, year) => {
             '<p class="text-center text-gray-400 py-10 text-sm">상세 내역이 없습니다.</p>';
     } else {
         combinedList.forEach((item) => {
-            const clickAction =
-                item.type === 'deposit'
-                    ? `openDepositModal('${item.id}')`
-                    : `openDividendModal('${item.id}')`;
             container.insertAdjacentHTML(
                 'beforeend',
                 `
-                <div onclick="${clickAction}" class="bg-gray-50 p-4 rounded-2xl border border-gray-100 flex flex-col gap-2 transition active:scale-[0.99] cursor-pointer hover:bg-gray-100">
+                <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100 flex flex-col gap-2 transition active:scale-[0.99] cursor-pointer hover:bg-gray-100">
                     <div class="flex justify-between items-center mb-1">
-                        <span class="text-sm font-black text-gray-800">${item.title}</span>
+                        <span class="text-sm font-black text-gray-800">${escapeHTML(item.title)}</span>
                         <span class="text-[9px] font-bold px-1.5 py-0.5 rounded border ${item.badgeColor}">${item.badge}</span>
                     </div>
                     <div class="flex justify-between items-end">
                         <div class="text-xs text-gray-500">
-                            <span class="material-symbols-outlined text-[11px] align-middle mr-0.5">calendar_today</span>${item.date}
-                            <p class="mt-1 font-medium pl-4">${item.subtitle}</p>
+                            <span class="material-symbols-outlined text-[11px] align-middle mr-0.5">calendar_today</span>${escapeHTML(item.date)}
+                            <p class="mt-1 font-medium pl-4">${escapeHTML(item.subtitle)}</p>
                         </div>
                         <div class="text-right shrink-0">
                             <p class="text-[10px] text-gray-500 font-bold">세전 +${item.amount.toLocaleString('ko-KR')}원</p>
@@ -1148,6 +1143,11 @@ window.openCombinedOwnerDetail = (owner, year) => {
                 </div>
             `
             );
+            const detailCard = container.lastElementChild;
+            detailCard?.addEventListener('click', () => {
+                if (item.type === 'deposit') window.openDepositModal(item.id);
+                else window.openDividendModal(item.id);
+            });
         });
     }
 
