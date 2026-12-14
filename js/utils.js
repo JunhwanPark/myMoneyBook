@@ -94,7 +94,7 @@ window.renderTransactionRow = (container, item, options = {}) => {
 
     container.insertAdjacentHTML(
         'beforeend',
-        `<div onclick="openEditModal('${item.ID}')" class="bg-gray-50 px-2.5 py-1.5 rounded-xl mb-1.5 flex justify-between items-center border border-gray-100 cursor-pointer hover:bg-gray-100 transition${shadowClass}">
+        `<div class="bg-gray-50 px-2.5 py-1.5 rounded-xl mb-1.5 flex justify-between items-center border border-gray-100 cursor-pointer hover:bg-gray-100 transition${shadowClass}">
             <div class="flex items-center gap-2 flex-1 min-w-0">
                 <div class="${iconColor} w-7 h-7 rounded-full flex items-center justify-center shrink-0">
                     <span class="material-symbols-outlined text-sm">${iconName}</span>
@@ -115,6 +115,7 @@ window.renderTransactionRow = (container, item, options = {}) => {
             </div>
         </div>`
     );
+    container.lastElementChild?.addEventListener('click', () => window.openEditModal(item.ID));
 };
 
 // 스마트 아이콘 매핑
