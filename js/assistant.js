@@ -185,8 +185,42 @@ window.toggleLocalAssistant = (forceOpen) => {
     const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
     panel.classList.toggle('hidden', !shouldOpen);
     launcher.setAttribute('aria-expanded', String(shouldOpen));
-    if (shouldOpen) document.getElementById('local-assistant-input')?.focus();
+    const input = document.getElementById('local-assistant-input');
+    if (shouldOpen && window.matchMedia('(min-width: 1024px)').matches) input?.focus();
+    if (!shouldOpen) {
+        input?.blur();
+        panel.classList.remove('assistant-keyboard-open');
+        panel.style.removeProperty('--assistant-visual-height');
+        panel.style.removeProperty('--assistant-keyboard-inset');
+    }
 };
+
+let assistantViewportBaseHeight = 0;
+const updateAssistantKeyboardLayout = () => {
+    const panel = document.getElementById('local-assistant-panel');
+    const input = document.getElementById('local-assistant-input');
+    const viewport = window.visualViewport;
+    if (!panel || !input || !viewport || window.matchMedia('(min-width: 1024px)').matches) return;
+
+    const keyboardOpen =
+        document.activeElement === input && assistantViewportBaseHeight - viewport.height > 100;
+    panel.classList.toggle('assistant-keyboard-open', keyboardOpen);
+    panel.style.setProperty('--assistant-visual-height', `${viewport.height}px`);
+    panel.style.setProperty(
+        '--assistant-keyboard-inset',
+        `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`
+    );
+};
+
+document.getElementById('local-assistant-input')?.addEventListener('focus', () => {
+    assistantViewportBaseHeight = window.visualViewport?.height || window.innerHeight;
+    requestAnimationFrame(updateAssistantKeyboardLayout);
+});
+document.getElementById('local-assistant-input')?.addEventListener('blur', () => {
+    setTimeout(updateAssistantKeyboardLayout, 100);
+});
+window.visualViewport?.addEventListener('resize', updateAssistantKeyboardLayout);
+window.visualViewport?.addEventListener('scroll', updateAssistantKeyboardLayout);
 
 document.getElementById('local-assistant-form')?.addEventListener('submit', (event) => {
     event.preventDefault();

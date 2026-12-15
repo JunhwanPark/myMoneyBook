@@ -467,6 +467,16 @@ nav {
 }
 
 #local-assistant-panel.hidden { display: none; }
+
+@media (max-width: 1023px) {
+    #local-assistant-panel.assistant-keyboard-open {
+        bottom: calc(var(--assistant-keyboard-inset, 0px) + 8px) !important;
+        height: min(500px, calc(var(--assistant-visual-height, 100dvh) - 16px)) !important;
+        max-height: calc(var(--assistant-visual-height, 100dvh) - 16px);
+        min-height: 0;
+    }
+}
+
 .assistant-header {
     display: flex;
     align-items: center;
