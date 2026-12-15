@@ -155,6 +155,7 @@ window.switchAppMode = (mode) => {
     if (typeof window.updateSpendingTicker === 'function') window.updateSpendingTicker();
     if (typeof window.fetchExchangeRate === 'function') window.fetchExchangeRate();
     if (typeof window.renderLifeMode === 'function') window.renderLifeMode();
+    if (typeof window.refreshLocalAssistantMode === 'function') window.refreshLocalAssistantMode();
 };
 
 // ==========================================
@@ -389,6 +390,7 @@ window.switchCountry = function (mode) {
         if (typeof window.renderAssetsList === 'function') window.renderAssetsList();
         if (typeof window.fetchExchangeRate === 'function') window.fetchExchangeRate();
         if (typeof window.updateSpendingTicker === 'function') window.updateSpendingTicker();
+        if (typeof window.refreshLocalAssistantMode === 'function') window.refreshLocalAssistantMode();
         return;
     }
 
@@ -450,6 +452,7 @@ window.switchCountry = function (mode) {
 
     if (typeof window.fetchExchangeRate === 'function') window.fetchExchangeRate();
     if (typeof window.updateSpendingTicker === 'function') window.updateSpendingTicker();
+    if (typeof window.refreshLocalAssistantMode === 'function') window.refreshLocalAssistantMode();
 };
 
 // ==========================================

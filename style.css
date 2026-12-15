@@ -431,6 +431,16 @@ nav {
     font: inherit;
     box-shadow: 0 5px 16px rgb(15 23 42 / 22%), inset 0 1px 0 rgb(255 255 255 / 28%);
     cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+#local-assistant-launcher.is-dragging {
+    cursor: grabbing;
+    transform: scale(1.08);
+    transition: none;
 }
 
 #local-assistant-launcher .material-symbols-outlined { font-size: 24px; }
