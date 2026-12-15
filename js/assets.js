@@ -722,6 +722,32 @@ window.deleteDeposit = async () => {
 // ==========================================
 // 📊 3. 배당금(Dividends) 탭 화면 및 통신
 // ==========================================
+const dividendStockBrand = (stockName) => {
+    const name = String(stockName || '').trim();
+    const normalized = name.toLowerCase().replace(/[\s·._-]+/g, '');
+    const brands = [
+        { match: /삼성전자|samsungelectronics/, mark: 'S', tone: 'samsung' },
+        { match: /sk하이닉스|skhynix/, mark: 'SK', tone: 'sk' },
+        { match: /현대차|현대자동차|hyundaimotor/, mark: 'H', tone: 'hyundai' },
+        { match: /기아|kia/, mark: 'KIA', tone: 'kia' },
+        { match: /네이버|naver/, mark: 'N', tone: 'naver' },
+        { match: /카카오|kakao/, mark: 'K', tone: 'kakao' },
+        { match: /lg전자|lgelectronics|lg에너지솔루션|lg화학/, mark: 'LG', tone: 'lg' },
+        { match: /posco|포스코/, mark: 'P', tone: 'posco' },
+        { match: /kb금융|kbfinancial/, mark: 'KB', tone: 'kb' },
+        { match: /신한지주|신한금융|shinhan/, mark: 'SH', tone: 'shinhan' },
+        { match: /하나금융|hanafinancial/, mark: 'H', tone: 'hana' },
+        { match: /우리금융|woorifinancial/, mark: 'W', tone: 'woori' },
+        { match: /kt&?g/, mark: 'KT&G', tone: 'ktg' },
+        { match: /sk텔레콤|skt/, mark: 'SKT', tone: 'sk' },
+        { match: /kt(?!&?g)/, mark: 'KT', tone: 'kt' }
+    ];
+    const brand = brands.find((item) => item.match.test(normalized));
+    if (brand) return brand;
+    const letters = name.match(/[가-힣A-Za-z0-9]/g) || [];
+    return { mark: letters.slice(0, 2).join('').toUpperCase() || '주', tone: 'default' };
+};
+
 window.renderDividendsList = () => {
     const summaryContainer = document.getElementById('dividends-summary-container');
     const listContainer = document.getElementById('dividends-list-container');
@@ -778,16 +804,20 @@ window.renderDividendsList = () => {
     listContainer.innerHTML = '';
     yearData.sort((a, b) => new Date(b.Date) - new Date(a.Date));
     yearData.forEach((d) => {
+        const brand = dividendStockBrand(d.Stock);
         listContainer.insertAdjacentHTML(
             'beforeend',
             `
             <div class="bg-emerald-50 px-2.5 py-1.5 rounded-xl border border-emerald-100 flex justify-between items-center cursor-pointer hover:bg-emerald-100 active:bg-emerald-100 active:scale-[0.99] transition">
-                <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-1 min-w-0">
+                    <span class="dividend-company-mark dividend-company-mark--${brand.tone}" aria-hidden="true">${escapeHTML(brand.mark)}</span>
+                    <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 mb-0.5">
                         <span class="text-sm font-black text-gray-800 truncate">${escapeHTML(d.Stock)}</span>
                         <span class="text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">${escapeHTML(d.Owner)}</span>
                     </div>
                     <div class="text-[10px] text-gray-400 font-medium">${escapeHTML(d.Date)} • ${escapeHTML(d.Broker)}</div>
+                    </div>
                 </div>
                 <div class="text-right shrink-0 ml-2">
                     <p class="text-[10px] text-gray-500 font-semibold mb-0.5">세전 +${Number(d.Gross).toLocaleString()}원</p>

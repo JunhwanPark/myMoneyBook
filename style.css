@@ -394,6 +394,90 @@ nav {
     border-top-right-radius: 1.5rem;
 }
 
+/* 내역 수입/지출 아이콘을 살짝 솟아오른 컬러 배지로 표현 */
+.transaction-type-icon {
+    --type-icon-color: #2563eb;
+    border: 1px solid color-mix(in srgb, var(--type-icon-color) 22%, white);
+    background: color-mix(in srgb, var(--type-icon-color) 10%, white);
+    color: var(--type-icon-color);
+    box-shadow: 2px 2px 4px rgb(15 23 42 / 15%), -2px -2px 4px rgb(255 255 255 / 90%);
+}
+
+.transaction-type-icon--expense { --type-icon-color: #dc2626; }
+.transaction-type-icon--income { --type-icon-color: #2563eb; }
+
+/* 생활기록 종류별 양각 아이콘 */
+.life-record-type-icon {
+    --life-icon-color: var(--theme-color);
+    border: 1px solid color-mix(in srgb, var(--life-icon-color) 24%, white);
+    background: color-mix(in srgb, var(--life-icon-color) 10%, white);
+    color: var(--life-icon-color);
+    box-shadow: 2px 2px 4px rgb(15 23 42 / 15%), -2px -2px 4px rgb(255 255 255 / 90%);
+}
+
+.life-record-type-icon--weight { --life-icon-color: #2563eb; }
+.life-record-type-icon--golf { --life-icon-color: #16a34a; }
+.life-record-type-icon--salon { --life-icon-color: #db2777; }
+.life-record-type-icon--map { --life-icon-color: #7c3aed; }
+.life-record-type-icon--counter { --life-icon-color: #d97706; }
+.life-record-type-icon--measure { --life-icon-color: #0f766e; }
+
+.life-record-person-tag,
+.life-record-kind-tag {
+    display: inline-flex;
+    align-items: center;
+    max-width: 58px;
+    overflow: hidden;
+    padding: 2px 5px;
+    border: 1px solid color-mix(in srgb, var(--theme-color) 18%, white);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--theme-color) 8%, white);
+    color: color-mix(in srgb, var(--theme-color) 85%, #374151);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.life-record-kind-tag { flex: 0 0 auto; max-width: none; }
+
+/* 국내 종목 브랜드 모노그램: 외부 이미지 요청 없이 오프라인에서도 표시 */
+.dividend-company-mark {
+    --company-brand-color: var(--theme-color);
+    display: inline-flex;
+    flex: 0 0 38px;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--company-brand-color) 28%, white);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--company-brand-color) 11%, white);
+    color: var(--company-brand-color);
+    box-shadow: 2px 2px 4px rgb(15 23 42 / 15%), -2px -2px 4px rgb(255 255 255 / 90%);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: -0.06em;
+    line-height: 1;
+}
+
+.dividend-company-mark--samsung { --company-brand-color: #1428a0; }
+.dividend-company-mark--sk { --company-brand-color: #e6002d; }
+.dividend-company-mark--hyundai { --company-brand-color: #002c5f; }
+.dividend-company-mark--kia { --company-brand-color: #05141f; }
+.dividend-company-mark--naver { --company-brand-color: #03c75a; }
+.dividend-company-mark--kakao { --company-brand-color: #b49a00; }
+.dividend-company-mark--lg { --company-brand-color: #a50034; }
+.dividend-company-mark--posco { --company-brand-color: #0079c1; }
+.dividend-company-mark--kb { --company-brand-color: #a87800; }
+.dividend-company-mark--shinhan { --company-brand-color: #0046ff; }
+.dividend-company-mark--hana { --company-brand-color: #009490; }
+.dividend-company-mark--woori { --company-brand-color: #007bc8; }
+.dividend-company-mark--ktg { --company-brand-color: #41695b; }
+.dividend-company-mark--kt { --company-brand-color: #ed1c24; }
+
 /* 월 내역 하단의 전월 동기간 지출 전광판 */
 .spending-ticker {
     position: relative;
@@ -900,6 +984,31 @@ html.dark-mode .report-embossed-card {
 
 html.dark-mode .bg-gray-50 {
     background-color: #202630 !important;
+}
+
+html.dark-mode .transaction-type-icon {
+    border-color: color-mix(in srgb, var(--type-icon-color) 42%, #343b48);
+    background: color-mix(in srgb, var(--type-icon-color) 20%, #202630);
+    box-shadow: 2px 2px 5px rgb(0 0 0 / 42%), -1px -1px 3px rgb(255 255 255 / 7%);
+}
+
+html.dark-mode .life-record-type-icon {
+    border-color: color-mix(in srgb, var(--life-icon-color) 42%, #343b48);
+    background: color-mix(in srgb, var(--life-icon-color) 20%, #202630);
+    box-shadow: 2px 2px 5px rgb(0 0 0 / 42%), -1px -1px 3px rgb(255 255 255 / 7%);
+}
+
+html.dark-mode .life-record-person-tag,
+html.dark-mode .life-record-kind-tag {
+    border-color: color-mix(in srgb, var(--theme-color) 40%, #343b48);
+    background: color-mix(in srgb, var(--theme-color) 20%, #202630);
+    color: color-mix(in srgb, var(--theme-color) 62%, white);
+}
+
+html.dark-mode .dividend-company-mark {
+    border-color: color-mix(in srgb, var(--company-brand-color) 48%, #343b48);
+    background: color-mix(in srgb, var(--company-brand-color) 24%, #202630);
+    box-shadow: 2px 2px 5px rgb(0 0 0 / 42%), -1px -1px 3px rgb(255 255 255 / 7%);
 }
 
 html.dark-mode .bg-gray-100 {

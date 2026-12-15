@@ -82,7 +82,7 @@ window.renderTransactionRow = (container, item, options = {}) => {
     const amount = Number(item.Amount);
     const displaySign = amount < 0 ? '-' : '';
     const displayColor = isExpense ? 'text-red-500' : 'text-blue-500';
-    const iconColor = isExpense ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600';
+    const iconTypeClass = isExpense ? 'transaction-type-icon--expense' : 'transaction-type-icon--income';
     const iconName = window.getCategoryIcon(categoryLabel);
     const krwValue = window.getKrwEquivalent?.(Math.abs(amount)) || '';
     const detailLabel = options.showPayMethod === false
@@ -96,7 +96,7 @@ window.renderTransactionRow = (container, item, options = {}) => {
         'beforeend',
         `<div class="bg-gray-50 px-2.5 py-1.5 rounded-xl mb-1.5 flex justify-between items-center border border-gray-100 cursor-pointer hover:bg-gray-100 transition${shadowClass}">
             <div class="flex items-center gap-2 flex-1 min-w-0">
-                <div class="${iconColor} w-7 h-7 rounded-full flex items-center justify-center shrink-0">
+                <div class="transaction-type-icon ${iconTypeClass} w-7 h-7 rounded-full flex items-center justify-center shrink-0">
                     <span class="material-symbols-outlined text-sm">${iconName}</span>
                 </div>
                 <div class="flex-1 min-w-0">
