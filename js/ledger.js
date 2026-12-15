@@ -756,6 +756,24 @@ window.updateMonthlyTotals = function () {
 window.initCalendar = () => {
     const calendarEl = document.getElementById('calendar');
     if (!calendarEl) return;
+    if (calendar) return;
+    if (typeof FullCalendar === 'undefined') {
+        if (window.calendarInitializationPromise) return;
+        calendarEl.innerHTML = '<p class="p-6 text-center text-xs text-gray-500">달력을 불러오는 중입니다.</p>';
+        window.calendarInitializationPromise = window.loadExternalScript(
+            'https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'
+        )
+            .then(() => {
+                window.calendarInitializationPromise = null;
+                window.initCalendar();
+            })
+            .catch((error) => {
+                console.error('달력 라이브러리 로드 실패:', error);
+                window.calendarInitializationPromise = null;
+                calendarEl.innerHTML = '<div class="p-6 text-center"><p class="text-xs text-gray-500">달력을 불러오지 못했습니다.</p><button type="button" onclick="initCalendar()" class="mt-2 text-xs font-bold text-primary">다시 시도</button></div>';
+            });
+        return;
+    }
     const birthdayDates = new Set(['1-15', '9-14', '5-22', '10-18']);
 
     // 💡 window.calendar가 아닌, 원본에서 쓰던 진짜 calendar 변수 사용!

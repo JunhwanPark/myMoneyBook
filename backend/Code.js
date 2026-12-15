@@ -90,6 +90,19 @@ function getLifeSheetWithHeaders(ss, name, requiredHeaders) {
     return { sheet, headers, columns: Object.fromEntries(headers.map((header, i) => [header, i])) };
 }
 
+// 전체 시트 내용을 메모리로 읽지 않고 지정 열에서 값이 있는 행을 찾습니다.
+function findSheetRowByValue(sheet, column, value) {
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2 || value === null || value === undefined || value === '') return -1;
+    const match = sheet
+        .getRange(2, column, lastRow - 1, 1)
+        .createTextFinder(String(value))
+        .matchEntireCell(true)
+        .matchCase(true)
+        .findNext();
+    return match ? match.getRow() : -1;
+}
+
 function getLifeTypeById(ss, typeId) {
     const typeSheet = ss.getSheetByName('LifeTypes');
     if (!typeSheet) throw new Error("생활기록 시트 'LifeTypes'을(를) 찾을 수 없습니다.");
@@ -126,14 +139,13 @@ function handleLifeTypeAction(ss, action, payload) {
     }
 
     const id = String(payload.id || '');
-    const values = sheet.getDataRange().getValues();
-    const rowIndex = values.findIndex((row, index) => index > 0 && String(row[columns.ID]) === id);
-    if (rowIndex < 1) throw new Error('변경할 기록 종류를 찾을 수 없습니다.');
+    const rowIndex = findSheetRowByValue(sheet, columns.ID + 1, id);
+    if (rowIndex < 2) throw new Error('변경할 기록 종류를 찾을 수 없습니다.');
 
     if (action === 'update_life_type') {
-        const row = values[rowIndex];
+        const row = sheet.getRange(rowIndex, 1, 1, sheet.getLastColumn()).getValues()[0];
         row[columns.Active] = payload.active === true || String(payload.active).toUpperCase() === 'TRUE';
-        sheet.getRange(rowIndex + 1, 1, 1, row.length).setValues([row]);
+        sheet.getRange(rowIndex, 1, 1, row.length).setValues([row]);
         return { status: 'success', id };
     }
 
@@ -201,27 +213,25 @@ function handleLifeRecordAction(ss, action, payload) {
         }
 
         const id = String(payload.id || '');
-        const values = sheet.getDataRange().getValues();
-        const rowIndex = values.findIndex((row, index) => index > 0 && String(row[columns.ID]) === id);
-        if (rowIndex < 1) throw new Error('수정할 생활기록을 찾을 수 없습니다.');
+        const rowIndex = findSheetRowByValue(sheet, columns.ID + 1, id);
+        if (rowIndex < 2) throw new Error('수정할 생활기록을 찾을 수 없습니다.');
 
-        const row = values[rowIndex];
+        const row = sheet.getRange(rowIndex, 1, 1, sheet.getLastColumn()).getValues()[0];
         row[columns.TypeID] = typeId;
         row[columns.Date] = date;
         row[columns.Person] = person;
         row[columns.Value] = value;
         row[columns.Memo] = memo;
         row[columns.UpdatedAt] = new Date();
-        sheet.getRange(rowIndex + 1, 1, 1, row.length).setValues([row]);
+        sheet.getRange(rowIndex, 1, 1, row.length).setValues([row]);
         return { status: 'success', id };
     }
 
     if (action === 'delete_life_record') {
         const id = String(payload.id || '');
-        const values = sheet.getDataRange().getValues();
-        const rowIndex = values.findIndex((row, index) => index > 0 && String(row[columns.ID]) === id);
-        if (rowIndex < 1) throw new Error('삭제할 생활기록을 찾을 수 없습니다.');
-        sheet.deleteRow(rowIndex + 1);
+        const rowIndex = findSheetRowByValue(sheet, columns.ID + 1, id);
+        if (rowIndex < 2) throw new Error('삭제할 생활기록을 찾을 수 없습니다.');
+        sheet.deleteRow(rowIndex);
         return { status: 'success', id };
     }
 
@@ -424,13 +434,8 @@ function doPost(e) {
                 const value = 'cat_' + new Date().getTime();
                 catSheet.appendRow([catType, value, catLabel]);
             } else {
-                const data = catSheet.getDataRange().getValues();
-                for (let i = 1; i < data.length; i++) {
-                    if (data[i][1] === payload.catValue) {
-                        catSheet.deleteRow(i + 1);
-                        break;
-                    }
-                }
+                const rowIndex = findSheetRowByValue(catSheet, 2, payload.catValue);
+                if (rowIndex >= 2) catSheet.deleteRow(rowIndex);
             }
             return ContentService.createTextOutput(
                 JSON.stringify({ status: 'success' })
@@ -466,14 +471,7 @@ function doPost(e) {
                 ).setMimeType(ContentService.MimeType.JSON);
             }
 
-            const data = depSheet.getDataRange().getValues();
-            let rowIndex = -1;
-            for (let i = 1; i < data.length; i++) {
-                if (data[i][0] === payload.id) {
-                    rowIndex = i + 1;
-                    break;
-                }
-            }
+            const rowIndex = findSheetRowByValue(depSheet, 1, payload.id);
 
             if (rowIndex > -1) {
                 if (action === 'delete_deposit') {
@@ -533,14 +531,7 @@ function doPost(e) {
                 ).setMimeType(ContentService.MimeType.JSON);
             }
 
-            const data = divSheet.getDataRange().getValues();
-            let rowIndex = -1;
-            for (let i = 1; i < data.length; i++) {
-                if (data[i][0] === payload.id) {
-                    rowIndex = i + 1;
-                    break;
-                }
-            }
+            const rowIndex = findSheetRowByValue(divSheet, 1, payload.id);
 
             if (rowIndex > -1) {
                 if (action === 'delete_dividend') {
@@ -594,14 +585,7 @@ function doPost(e) {
             ).setMimeType(ContentService.MimeType.JSON);
         }
 
-        const data = sheet.getDataRange().getValues();
-        let rowIndex = -1;
-        for (let i = 1; i < data.length; i++) {
-            if (data[i][0] === payload.id) {
-                rowIndex = i + 1;
-                break;
-            }
-        }
+        const rowIndex = action === 'create' ? -1 : findSheetRowByValue(sheet, 1, payload.id);
 
         if (action === 'delete') {
             if (rowIndex < 1) throw new Error('삭제할 내역을 찾을 수 없습니다.');

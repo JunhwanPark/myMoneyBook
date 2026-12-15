@@ -286,8 +286,10 @@ window.openCategoryModal = () => {
 
     if (window.categorySortable) {
         window.categorySortable.destroy();
+        window.categorySortable = null;
     }
-    if (typeof Sortable !== 'undefined') {
+    const initializeSortable = () => {
+        if (typeof Sortable === 'undefined' || document.getElementById('category-modal')?.classList.contains('hidden')) return;
         window.categorySortable = new Sortable(container, {
             handle: '.drag-handle',
             animation: 150,
@@ -299,10 +301,17 @@ window.openCategoryModal = () => {
                 localStorage.setItem('categoryOrder', JSON.stringify(newOrder));
             },
         });
-    }
+    };
 
     document.getElementById('category-modal').classList.remove('hidden');
     setTimeout(() => document.getElementById('category-modal').classList.remove('opacity-0'), 10);
+    if (typeof Sortable === 'undefined') {
+        window.loadExternalScript('https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js')
+            .then(initializeSortable)
+            .catch((error) => console.error('카테고리 정렬 라이브러리 로드 실패:', error));
+    } else {
+        initializeSortable();
+    }
 };
 
 window.prepareEditCategory = (val, label, type) => {
