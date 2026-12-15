@@ -123,7 +123,7 @@ window.switchAppMode = (mode) => {
     document.getElementById('app-title').innerText = '변민삼박 생활기록';
     document.body.classList.remove('theme-cn', 'theme-assets');
     document.body.classList.add('theme-life');
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0f766e');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#d97706');
     window.syncAppModeButtons();
 
     document.getElementById('nav-icon-main').innerText = 'edit_note';

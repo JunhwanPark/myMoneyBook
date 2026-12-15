@@ -31,8 +31,8 @@ body.theme-assets {
 }
 
 body.theme-life {
-    --theme-color: #0f766e;
-    --theme-light: #ccfbf1;
+    --theme-color: #d97706;
+    --theme-light: #fef3c7;
 }
 
 /* ==========================================
@@ -405,9 +405,9 @@ nav {
     margin: 0;
     padding: 9px 12px;
     overflow: hidden;
-    border: 1px solid #e5e7eb;
+    border: 1px solid color-mix(in srgb, var(--theme-color) 32%, #e5e7eb);
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.96);
+    background: color-mix(in srgb, var(--theme-color) 6%, white);
     box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.08);
     backdrop-filter: blur(8px);
 }
@@ -637,34 +637,12 @@ html.dark-mode .assistant-input-row input {
     display: none;
 }
 
-.spending-ticker[data-trend='more'] {
-    border-color: #fcd34d;
-    background: rgba(255, 251, 235, 0.97);
-}
-
-.spending-ticker[data-trend='less'] {
-    border-color: #a7f3d0;
-    background: rgba(236, 253, 245, 0.97);
-}
-
-.spending-ticker[data-context='assets'] {
-    border-color: #a7f3d0;
-    background: rgba(236, 253, 245, 0.97);
-}
-
 .spending-ticker[data-context='assets'] .spending-ticker-label,
-.spending-ticker[data-context='assets'] .spending-ticker-track {
-    color: #047857;
-}
-
-.spending-ticker[data-context='life'] {
-    border-color: #99f6e4;
-    background: rgba(240, 253, 250, 0.97);
-}
-
+.spending-ticker[data-context='assets'] .spending-ticker-track,
 .spending-ticker[data-context='life'] .spending-ticker-label,
-.spending-ticker[data-context='life'] .spending-ticker-track {
-    color: #0f766e;
+.spending-ticker[data-context='life'] .spending-ticker-track,
+.spending-ticker[data-context='spending'][data-trend='same'] .spending-ticker-track {
+    color: color-mix(in srgb, var(--theme-color) 82%, #374151);
 }
 
 .spending-ticker-label {
@@ -675,7 +653,7 @@ html.dark-mode .assistant-input-row input {
     padding: 0;
     border: 0;
     background: transparent;
-    color: #6b7280;
+    color: color-mix(in srgb, var(--theme-color) 82%, #374151);
     font-size: 9px;
     font-weight: 900;
     letter-spacing: -0.03em;
@@ -778,6 +756,7 @@ html.dark-mode .assistant-input-row input {
     width: 100%;
     gap: 0;
     animation: none;
+    color: color-mix(in srgb, var(--theme-color) 82%, #374151);
 }
 
 .spending-ticker[data-context='account'] #spending-ticker-copy {
@@ -1119,24 +1098,8 @@ html.dark-mode textarea::placeholder {
 }
 
 html.dark-mode .spending-ticker {
-    border-color: #3d4653;
-    background: rgba(28, 34, 44, 0.97);
-}
-
-html.dark-mode .spending-ticker[data-trend='more'] {
-    border-color: #66502c;
-    background: rgba(56, 47, 32, 0.97);
-}
-
-html.dark-mode .spending-ticker[data-trend='less'],
-html.dark-mode .spending-ticker[data-context='assets'] {
-    border-color: #31594d;
-    background: rgba(29, 51, 47, 0.97);
-}
-
-html.dark-mode .spending-ticker[data-context='life'] {
-    border-color: #31594d;
-    background: rgba(29, 51, 47, 0.97);
+    border-color: color-mix(in srgb, var(--theme-color) 46%, #3d4653);
+    background: color-mix(in srgb, var(--theme-color) 14%, #1c222c);
 }
 
 html.dark-mode .spending-ticker-track,
@@ -1145,15 +1108,18 @@ html.dark-mode .ticker-exchange-rate strong {
     color: #d1d5db;
 }
 
-html.dark-mode .spending-ticker-label,
-html.dark-mode .spending-ticker[data-context='assets'] .spending-ticker-label,
-html.dark-mode .spending-ticker[data-context='life'] .spending-ticker-label {
-    color: #b4bac5;
+html.dark-mode .spending-ticker-label {
+    color: color-mix(in srgb, var(--theme-color) 65%, #f3f4f6);
 }
 
 html.dark-mode .spending-ticker[data-context='assets'] .spending-ticker-track,
-html.dark-mode .spending-ticker[data-context='life'] .spending-ticker-track {
-    color: #d1d5db;
+html.dark-mode .spending-ticker[data-context='life'] .spending-ticker-track,
+html.dark-mode .spending-ticker[data-context='spending'][data-trend='same'] .spending-ticker-track {
+    color: color-mix(in srgb, var(--theme-color) 66%, #f3f4f6);
+}
+
+html.dark-mode .spending-ticker[data-context='account'] .spending-ticker-track {
+    color: color-mix(in srgb, var(--theme-color) 66%, #f3f4f6);
 }
 
 html.dark-mode .spending-ticker[data-trend='less'] .spending-ticker-track {

@@ -299,7 +299,7 @@ window.renderLifeTrend = () => {
     const isCounter = String(type.Kind).toLowerCase() === 'counter';
     const dateLabels = [...new Set(records.map((record) => String(record.Date || '').slice(0, 10)))].filter(Boolean);
     const people = isCounter ? ['가족 전체'] : [...new Set(records.map(lifePersonKey))];
-    const colors = ['#0f766e', '#6366f1', '#e11d48', '#d97706', '#2563eb'];
+    const colors = ['#d97706', '#0f766e', '#e11d48', '#7c3aed', '#2563eb'];
     if (
         window.lifeTrendSelectedPerson &&
         (window.lifeTrendSelectedPerson.typeId !== String(type.ID) || !people.includes(window.lifeTrendSelectedPerson.person))
