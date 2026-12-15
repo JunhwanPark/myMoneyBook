@@ -24,19 +24,6 @@ window.loadExternalScript = (src) => {
     return promise;
 };
 
-window.ensureChartLibraries = () => {
-    if (typeof Chart === 'function' && typeof ChartDataLabels !== 'undefined') return Promise.resolve();
-    if (!window.chartLibrariesPromise) {
-        window.chartLibrariesPromise = window.loadExternalScript('https://cdn.jsdelivr.net/npm/chart.js')
-            .then(() => window.loadExternalScript('https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0'))
-            .catch((error) => {
-                window.chartLibrariesPromise = null;
-                throw error;
-            });
-    }
-    return window.chartLibrariesPromise;
-};
-
 // 앱 전역 상태 변수
 let currentUserEmail = '';
 let globalData = [];

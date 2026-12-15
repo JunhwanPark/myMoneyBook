@@ -116,22 +116,6 @@ window.renderChart = function () {
     const chartWrapper = document.getElementById('chart-wrapper');
     const comparisonToggle = document.getElementById('comparison-type-toggle');
 
-    if (typeof Chart !== 'function' || typeof ChartDataLabels === 'undefined') {
-        if (noDataEl) {
-            noDataEl.textContent = '통계 그래프를 준비하는 중입니다.';
-            noDataEl.classList.remove('hidden');
-        }
-        window.ensureChartLibraries()
-            .then(() => {
-                if (document.getElementById('view-stats')?.classList.contains('active')) window.renderChart();
-            })
-            .catch((error) => {
-                console.error('통계 라이브러리 로드 실패:', error);
-                if (noDataEl) noDataEl.textContent = '통계 그래프를 불러오지 못했습니다. 연결을 확인해 주세요.';
-            });
-        return;
-    }
-
     const existingChart = Chart.getChart(chartEl);
     if (existingChart) existingChart.destroy();
 
@@ -800,23 +784,6 @@ window.toggleExchangeRateChart = () => {
 window.renderExchangeMiniChart = async () => {
     const canvas = document.getElementById('exchangeMiniChart');
     if (!canvas) return;
-    if (typeof Chart !== 'function') {
-        const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#9ca3af';
-        ctx.fillText('그래프를 준비하는 중...', 10, 40);
-        try {
-            await window.ensureChartLibraries();
-            if (!document.getElementById('exchange-chart-popup')?.classList.contains('hidden')) {
-                return window.renderExchangeMiniChart();
-            }
-        } catch (error) {
-            console.error('환율 차트 라이브러리 로드 실패:', error);
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.fillText('그래프를 불러오지 못했습니다.', 10, 40);
-        }
-        return;
-    }
     const ctx = canvas.getContext('2d');
 
     if (window.exchangeMiniChartInstance) {

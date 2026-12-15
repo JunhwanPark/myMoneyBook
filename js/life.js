@@ -361,16 +361,8 @@ window.renderLifeTrend = () => {
 
     if (typeof Chart !== 'function') {
         canvas.classList.add('hidden');
-        empty.textContent = '그래프를 준비하는 중입니다.';
+        empty.textContent = '그래프를 불러올 수 없습니다.';
         empty.classList.remove('hidden');
-        window.ensureChartLibraries()
-            .then(() => {
-                if (document.getElementById('view-life-trends')?.classList.contains('active')) window.renderLifeTrend();
-            })
-            .catch((error) => {
-                console.error('생활 추이 차트 라이브러리 로드 실패:', error);
-                empty.textContent = '그래프를 불러오지 못했습니다. 연결을 확인해 주세요.';
-            });
         return;
     }
 

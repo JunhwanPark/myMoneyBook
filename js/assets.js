@@ -1257,14 +1257,6 @@ window.combinedChartInstance = null;
 window.updateCombinedAssetChart = () => {
     const ctx = document.getElementById('combinedAssetChart');
     if (!ctx) return;
-    if (typeof Chart !== 'function') {
-        window.ensureChartLibraries()
-            .then(() => {
-                if (document.getElementById('view-assets-stats')?.classList.contains('active')) window.updateCombinedAssetChart();
-            })
-            .catch((error) => console.error('자산 통계 차트 라이브러리 로드 실패:', error));
-        return;
-    }
 
     const summary = {};
     (window.globalDeposits || []).forEach((d) => {
