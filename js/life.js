@@ -192,7 +192,7 @@ window.renderLifeRecords = () => {
         if (date !== previousDate) {
             list.insertAdjacentHTML(
                 'beforeend',
-                `<div class="mt-4 mb-2 border-b border-gray-100 px-1 pb-1 text-xs font-bold text-gray-500 flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">calendar_today</span>${lifeEscape(lifeFormatDate(date))}</div>`
+                `<div class="mt-8 mb-2 border-b border-gray-100 px-1 pb-1 text-xs font-bold text-gray-500 flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">calendar_today</span>${lifeEscape(lifeFormatDate(date))}</div>`
             );
             previousDate = date;
         }
@@ -210,7 +210,7 @@ window.renderLifeRecords = () => {
 
         list.insertAdjacentHTML(
             'beforeend',
-            `<button type="button" onclick="openLifeRecordModal('${lifeEscape(record.ID)}')" class="w-full text-left bg-white px-2.5 py-1.5 rounded-xl mb-1.5 flex justify-between items-center gap-2 border border-gray-100 shadow-sm active:bg-gray-50 transition">
+            `<button type="button" onclick="openLifeRecordModal('${lifeEscape(record.ID)}')" class="w-full min-h-[52px] text-left bg-white px-2.5 py-1.5 rounded-xl mb-2 flex justify-between items-center gap-2 border border-gray-100 shadow-sm active:bg-gray-50 transition">
                 <span class="flex-1 min-w-0">
                     <span class="flex items-center gap-1.5 min-w-0">
                         <span class="life-record-type-icon life-record-type-icon--${typeIcon.tone} w-7 h-7 rounded-full flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-sm">${typeIcon.name}</span></span>
@@ -220,7 +220,7 @@ window.renderLifeRecords = () => {
                     </span>
                     ${memo ? `<span class="block text-[10px] text-gray-400 mt-0.5 truncate">${lifeEscape(memo)}</span>` : ''}
                 </span>
-                <span class="text-right shrink-0">
+                <span class="text-right shrink-0 flex flex-col justify-center">
                     <span class="block ${isCounter ? 'text-teal-700' : 'text-gray-800'} text-sm font-black">${valueLabel}</span>
                     ${isCounter ? `<span class="block text-[9px] text-gray-400 mt-0.5">잔여 ${lifeFormatValue(balance ?? 0)}${lifeEscape(type.Unit)}</span>` : ''}
                 </span>

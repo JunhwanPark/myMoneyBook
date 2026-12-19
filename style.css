@@ -454,6 +454,16 @@ nav {
 
 .life-record-kind-tag { flex: 0 0 auto; max-width: none; }
 
+.life-record-person-tag {
+    max-width: 88px;
+    padding: 3px 7px;
+    border-color: #a5b4fc;
+    background: #e0e7ff;
+    color: #3730a3;
+    font-size: 10px;
+    font-weight: 800;
+}
+
 /* 국내 종목 브랜드 모노그램: 외부 이미지 요청 없이 오프라인에서도 표시 */
 .dividend-company-mark {
     --company-brand-color: var(--theme-color);
@@ -1027,6 +1037,12 @@ html.dark-mode .life-record-kind-tag {
     border-color: color-mix(in srgb, var(--theme-color) 40%, #343b48);
     background: color-mix(in srgb, var(--theme-color) 20%, #202630);
     color: color-mix(in srgb, var(--theme-color) 62%, white);
+}
+
+html.dark-mode .life-record-person-tag {
+    border-color: #6366f1;
+    background: #312e81;
+    color: #e0e7ff;
 }
 
 html.dark-mode .dividend-company-mark {
