@@ -39,7 +39,7 @@ const assistantGetLedger = (question) => {
         }).join('\n');
     }
 
-    if (/수입.*(날|날짜|하루|1위|1등)|(?:가장|제일) .*수입.*많|수입.*(?:가장|제일) 많/.test(question)) {
+    if (!/카테고리|분류/.test(question) && /수입.*(날|날짜|하루|1위|1등)|(?:가장|제일) .*수입.*많|수입.*(?:가장|제일) 많/.test(question)) {
         const dailyTotals = new Map();
         incomes.forEach((record) => dailyTotals.set(assistantMonthKey(record.Date) + '-' + String(record.Date).slice(8, 10),
             (dailyTotals.get(assistantMonthKey(record.Date) + '-' + String(record.Date).slice(8, 10)) || 0) + (Number(record.Amount) || 0)));
@@ -47,7 +47,7 @@ const assistantGetLedger = (question) => {
         return top ? `${monthLabel} 수입이 가장 많았던 날은 ${Number(top[0].slice(-2))}일, ${assistantMoney(top[1], country)}입니다.` : `${monthLabel} 수입 기록이 아직 없습니다.`;
     }
 
-    if (/지출.*(날|날짜|하루|1위|1등)|소비.*(날|날짜|1위|1등)|(?:가장|제일) .*많이 쓴 날/.test(question)) {
+    if (!/카테고리|분류/.test(question) && /지출.*(날|날짜|하루|1위|1등)|소비.*(날|날짜|1위|1등)|(?:가장|제일) .*많이 쓴 날/.test(question)) {
         const dailyTotals = new Map();
         expenses.forEach((record) => {
             const date = String(record.Date || '').slice(0, 10);
