@@ -120,7 +120,7 @@ window.switchAppMode = (mode) => {
     }
 
     window.currentAppMode = 'LIFE';
-    document.getElementById('app-title').innerText = '변민삼박 생활기록';
+    document.getElementById('app-title').innerText = '생활기록';
     document.body.classList.remove('theme-cn', 'theme-assets');
     document.body.classList.add('theme-life');
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#d97706');
@@ -261,7 +261,7 @@ window.applyTransactionBadges = (list) => {
 window.switchTab = (tabId, title, btnElement, forceDirection = null) => {
     if (window.currentAppMode === 'ASSETS' && !tabId.startsWith('assets')) {
         window.currentAppMode = 'LEDGER';
-        document.getElementById('app-title').innerText = '변민삼박 가계부';
+        document.getElementById('app-title').innerText = '가계부';
         document.body.classList.remove('theme-assets');
         const metaThemeColor = document.querySelector('meta[name="theme-color"]');
         window.syncAppModeButtons();
@@ -359,7 +359,7 @@ window.switchCountry = function (mode) {
 
     if (mode === 'ASSETS') {
         window.currentAppMode = 'ASSETS';
-        document.getElementById('app-title').innerText = '변민삼박 자산';
+        document.getElementById('app-title').innerText = '자산';
 
         document.getElementById('nav-icon-main').innerText = 'savings';
         document.getElementById('nav-label-main').innerText = '예적금';
@@ -395,7 +395,7 @@ window.switchCountry = function (mode) {
     }
 
     window.currentAppMode = 'LEDGER';
-    document.getElementById('app-title').innerText = '변민삼박 가계부';
+    document.getElementById('app-title').innerText = '가계부';
     document.body.classList.remove('theme-assets', 'theme-life');
     window.syncAppModeButtons();
 

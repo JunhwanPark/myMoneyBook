@@ -1,4 +1,4 @@
-# 변민삼박 가계부
+# 가계부
 
 Google 스프레드시트에 데이터를 저장하고 GitHub Pages에서 실행하는 가족용 가계부 웹앱입니다. 별도 서버 없이 Google Apps Script를 통해 스프레드시트와 통신합니다. GitHub Pages와 Google 서비스의 무료 제공 범위에서 운영할 수 있습니다.
 
