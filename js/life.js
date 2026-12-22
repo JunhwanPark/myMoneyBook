@@ -187,12 +187,15 @@ window.renderLifeRecords = () => {
     const { balanceAtRecord } = lifeBalances(window.lifeRecords);
     list.innerHTML = '';
     let previousDate = '';
+    let dateGroup = null;
     records.forEach((record) => {
         const date = String(record.Date || '').slice(0, 10);
         if (date !== previousDate) {
-            list.insertAdjacentHTML(
+            list.insertAdjacentHTML('beforeend', '<div class="life-record-date-group"></div>');
+            dateGroup = list.lastElementChild;
+            dateGroup.insertAdjacentHTML(
                 'beforeend',
-                `<div class="mt-8 mb-2 border-b border-gray-100 px-1 pb-1 text-xs font-bold text-gray-500 flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">calendar_today</span>${lifeEscape(lifeFormatDate(date))}</div>`
+                `<div class="mb-2 border-b border-gray-100 px-1 pb-1 text-xs font-bold text-gray-500 flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">calendar_today</span>${lifeEscape(lifeFormatDate(date))}</div>`
             );
             previousDate = date;
         }
@@ -208,7 +211,7 @@ window.renderLifeRecords = () => {
         const person = String(record.Person || '').trim();
         const memo = String(record.Memo || '').trim();
 
-        list.insertAdjacentHTML(
+        dateGroup.insertAdjacentHTML(
             'beforeend',
             `<button type="button" onclick="openLifeRecordModal('${lifeEscape(record.ID)}')" class="w-full min-h-[52px] text-left bg-white px-2.5 py-1.5 rounded-xl mb-2 flex justify-between items-center gap-2 border border-gray-100 shadow-sm active:bg-gray-50 transition">
                 <span class="flex-1 min-w-0">

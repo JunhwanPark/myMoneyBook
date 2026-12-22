@@ -454,6 +454,8 @@ nav {
 
 .life-record-kind-tag { flex: 0 0 auto; max-width: none; }
 
+.life-record-date-group + .life-record-date-group { margin-top: 20px; }
+
 .life-record-person-tag {
     max-width: 88px;
     padding: 3px 7px;
