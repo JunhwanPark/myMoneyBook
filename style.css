@@ -418,6 +418,12 @@ nav {
 .transaction-type-icon--expense { --type-icon-color: #dc2626; }
 .transaction-type-icon--income { --type-icon-color: #2563eb; }
 
+.transaction-category-emoji {
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    font-size: 16px;
+    line-height: 1;
+}
+
 /* 생활기록 종류별 양각 아이콘 */
 .life-record-type-icon {
     --life-icon-color: var(--theme-color);
@@ -433,6 +439,11 @@ nav {
 .life-record-type-icon--map { --life-icon-color: #7c3aed; }
 .life-record-type-icon--counter { --life-icon-color: #d97706; }
 .life-record-type-icon--measure { --life-icon-color: #0f766e; }
+
+.life-record-type-emoji {
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    line-height: 1;
+}
 
 .life-record-person-tag,
 .life-record-kind-tag {

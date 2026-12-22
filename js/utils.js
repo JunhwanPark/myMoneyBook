@@ -97,7 +97,7 @@ window.renderTransactionRow = (container, item, options = {}) => {
         `<div class="bg-gray-50 px-2.5 py-1.5 rounded-xl mb-1.5 flex justify-between items-center border border-gray-100 cursor-pointer hover:bg-gray-100 transition${shadowClass}">
             <div class="flex items-center gap-2 flex-1 min-w-0">
                 <div class="transaction-type-icon ${iconTypeClass} w-7 h-7 rounded-full flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined text-sm">${iconName}</span>
+                    <span class="transaction-category-emoji" aria-hidden="true">${iconName}</span>
                 </div>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center">
@@ -118,20 +118,20 @@ window.renderTransactionRow = (container, item, options = {}) => {
     container.lastElementChild?.addEventListener('click', () => window.openEditModal(item.ID));
 };
 
-// 스마트 아이콘 매핑
+// 카테고리별 이모지 아이콘
 window.getCategoryIcon = (label) => {
     const text = (label || '').replace(/\s+/g, '');
-    if (/식비|외식|식재료|마트/.test(text)) return 'restaurant';
-    if (/카페|커피|간식|디저트/.test(text)) return 'local_cafe';
-    if (/교통|주유|택시|버스|자동차/.test(text)) return 'commute';
-    if (/쇼핑|의류|생활|물건|미용/.test(text)) return 'shopping_cart';
-    if (/주거|관리비|공과금|통신|인터넷/.test(text)) return 'home';
-    if (/병원|의료|약국|건강|운동/.test(text)) return 'medical_services';
-    if (/교육|학원|책|도서/.test(text)) return 'school';
-    if (/문화|여가|취미|여행|영화/.test(text)) return 'flight';
-    if (/경조사|선물|용돈/.test(text)) return 'redeem';
-    if (/육아|아이|장난감/.test(text)) return 'child_care';
-    if (/월급|급여|수입|부수입/.test(text)) return 'account_balance';
-    if (/저축|투자/.test(text)) return 'savings';
-    return 'payments';
+    if (/식비|외식|식재료|마트/.test(text)) return '🍜';
+    if (/카페|커피|간식|디저트/.test(text)) return '☕';
+    if (/교통|주유|택시|버스|자동차/.test(text)) return '🚇';
+    if (/쇼핑|의류|생활|물건|미용/.test(text)) return '🛍️';
+    if (/주거|관리비|공과금|통신|인터넷/.test(text)) return '🏠';
+    if (/병원|의료|약국|건강|운동/.test(text)) return '🩺';
+    if (/교육|학원|책|도서/.test(text)) return '📚';
+    if (/문화|여가|취미|여행|영화/.test(text)) return '🎭';
+    if (/경조사|선물|용돈/.test(text)) return '🎁';
+    if (/육아|아이|장난감/.test(text)) return '🧸';
+    if (/월급|급여|수입|부수입/.test(text)) return '💵';
+    if (/저축|투자/.test(text)) return '📈';
+    return '💳';
 };

@@ -20,13 +20,13 @@ const lifePersonKey = (record) => String(record.Person || '').trim() || '가족 
 
 const lifeTypeIcon = (type) => {
     const name = String(type?.Name || '');
-    if (/몸무게|체중|weight/i.test(name)) return { name: 'monitor_weight', tone: 'weight' };
-    if (/골프|golf/i.test(name)) return { name: 'golf_course', tone: 'golf' };
-    if (/미용실|헤어|미용|salon|hair/i.test(name)) return { name: 'content_cut', tone: 'salon' };
-    if (/\bmap\b|수학|math|점수|test/i.test(name)) return { name: 'school', tone: 'map' };
+    if (/몸무게|체중|weight/i.test(name)) return { name: '⚖️', tone: 'weight' };
+    if (/골프|golf/i.test(name)) return { name: '⛳', tone: 'golf' };
+    if (/미용실|헤어|미용|salon|hair/i.test(name)) return { name: '💇', tone: 'salon' };
+    if (/\bmap\b|수학|math|점수|test/i.test(name)) return { name: '📊', tone: 'map' };
     return String(type?.Kind || '').toLowerCase() === 'counter'
-        ? { name: 'exposure', tone: 'counter' }
-        : { name: 'monitoring', tone: 'measure' };
+        ? { name: '🎟️', tone: 'counter' }
+        : { name: '📏', tone: 'measure' };
 };
 
 const lifeSortAscending = (records) =>
@@ -158,7 +158,7 @@ window.renderLifeRecords = () => {
             .join(' · ');
         balanceCards.push(`
             <div class="bg-teal-50 border border-teal-100 rounded-xl px-3 py-2 min-w-0">
-                <p class="flex items-center gap-1.5 text-[9px] font-bold text-teal-700 truncate"><span class="life-record-type-icon life-record-type-icon--${typeIcon.tone} w-6 h-6 rounded-full flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[13px]">${typeIcon.name}</span></span><span class="truncate">${lifeEscape(type.Name)} 잔여</span></p>
+                <p class="flex items-center gap-1.5 text-[9px] font-bold text-teal-700 truncate"><span class="life-record-type-icon life-record-type-icon--${typeIcon.tone} w-6 h-6 rounded-full flex items-center justify-center shrink-0"><span class="life-record-type-emoji text-[13px]">${typeIcon.name}</span></span><span class="truncate">${lifeEscape(type.Name)} 잔여</span></p>
                 <p class="text-sm font-black text-teal-800 truncate">${lifeFormatValue(total)}${lifeEscape(type.Unit)}</p>
                 <p class="text-[8px] text-teal-700/70 truncate">${usageSummary || '아직 사용 기록이 없습니다.'}</p>
             </div>
@@ -216,7 +216,7 @@ window.renderLifeRecords = () => {
             `<button type="button" onclick="openLifeRecordModal('${lifeEscape(record.ID)}')" class="w-full min-h-[52px] text-left bg-white px-2.5 py-1.5 rounded-xl mb-2 flex justify-between items-center gap-2 border border-gray-100 shadow-sm active:bg-gray-50 transition">
                 <span class="flex-1 min-w-0">
                     <span class="flex items-center gap-1.5 min-w-0">
-                        <span class="life-record-type-icon life-record-type-icon--${typeIcon.tone} w-7 h-7 rounded-full flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-sm">${typeIcon.name}</span></span>
+                        <span class="life-record-type-icon life-record-type-icon--${typeIcon.tone} w-7 h-7 rounded-full flex items-center justify-center shrink-0"><span class="life-record-type-emoji text-sm">${typeIcon.name}</span></span>
                         <span class="life-record-type-name text-sm font-bold text-gray-800 truncate min-w-0">${lifeEscape(type.Name)}</span>
                         ${person ? `<span class="life-record-person-tag shrink-0">${lifeEscape(person)}</span>` : ''}
                         <span class="life-record-kind-tag shrink-0">${isCounter ? value < 0 ? '이용 기록' : '추가 기록' : '측정 기록'}</span>
@@ -247,7 +247,7 @@ window.renderLifeTypes = () => {
             const isCounter = String(type.Kind).toLowerCase() === 'counter';
             const typeIcon = lifeTypeIcon(type);
             return `<div class="bg-white border border-gray-100 rounded-xl px-3 py-2.5 flex items-center gap-3 shadow-sm ${active ? '' : 'opacity-60'}">
-                <span class="life-record-type-icon life-record-type-icon--${typeIcon.tone} w-9 h-9 rounded-full flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[19px]">${typeIcon.name}</span></span>
+                <span class="life-record-type-icon life-record-type-icon--${typeIcon.tone} w-9 h-9 rounded-full flex items-center justify-center shrink-0"><span class="life-record-type-emoji text-[19px]">${typeIcon.name}</span></span>
                 <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-gray-800 truncate">${lifeEscape(type.Name)}</span><span class="block text-[10px] text-gray-400 mt-0.5">${isCounter ? '횟수·잔여량 누적' : '날짜별 측정값'} · ${lifeEscape(type.Unit)}</span></span>
                 <button type="button" onclick="setLifeTypeActive('${lifeEscape(type.ID)}', ${!active})" class="shrink-0 rounded-lg px-2.5 py-1.5 text-[10px] font-bold ${active ? 'bg-gray-100 text-gray-500' : 'bg-teal-50 text-teal-700'}">${active ? '보관' : '다시 사용'}</button>
             </div>`;
