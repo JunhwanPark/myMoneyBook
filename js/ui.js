@@ -261,7 +261,7 @@ window.applyTransactionBadges = (list) => {
 window.switchTab = (tabId, title, btnElement, forceDirection = null) => {
     if (window.currentAppMode === 'ASSETS' && !tabId.startsWith('assets')) {
         window.currentAppMode = 'LEDGER';
-        document.getElementById('app-title').innerText = '가계부';
+        document.getElementById('app-title').innerText = currentCountry === 'CN' ? '중국 가계부' : '한국 가계부';
         document.body.classList.remove('theme-assets');
         const metaThemeColor = document.querySelector('meta[name="theme-color"]');
         window.syncAppModeButtons();
@@ -395,7 +395,7 @@ window.switchCountry = function (mode) {
     }
 
     window.currentAppMode = 'LEDGER';
-    document.getElementById('app-title').innerText = '가계부';
+    document.getElementById('app-title').innerText = mode === 'CN' ? '중국 가계부' : '한국 가계부';
     document.body.classList.remove('theme-assets', 'theme-life');
     window.syncAppModeButtons();
 
@@ -497,6 +497,9 @@ window.initCountryByTimezone = () => {
         window.currentCountry = detectedCountry;
         if (typeof currentCountry !== 'undefined') {
             currentCountry = detectedCountry;
+        }
+        if (window.currentAppMode === 'LEDGER') {
+            document.getElementById('app-title').innerText = detectedCountry === 'CN' ? '중국 가계부' : '한국 가계부';
         }
 
         if (detectedCountry === 'KR') {
