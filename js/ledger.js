@@ -254,7 +254,7 @@ window.renderDailyList = (data, searchKeyword = '') => {
         container.insertAdjacentHTML(
             'beforeend',
             `<div class="mt-5 mb-2 border-b border-gray-100 px-1 pb-1">
-                <button type="button" data-date="${dateStr}" aria-controls="${contentId}" aria-expanded="${!isCollapsed}" onclick="toggleDailyDateGroup(this)" class="w-full min-h-10 text-xs font-bold text-gray-500 flex items-center gap-1 text-left">
+                <button type="button" data-date="${dateStr}" aria-controls="${contentId}" aria-expanded="${!isCollapsed}" onclick="toggleDailyDateGroup(this)" class="w-full py-2 -my-2 text-xs font-bold text-gray-500 flex items-center gap-1 text-left">
                     <span class="material-symbols-outlined text-[14px]">calendar_today</span>
                     <span class="flex-1">${displayDate}</span>
                     ${leaderBadges}

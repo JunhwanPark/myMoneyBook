@@ -316,21 +316,21 @@ window.renderAssetsList = () => {
 
         totalSummary.innerHTML = `
             <div class="bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl p-3 text-white shadow-md">
-                <div class="flex justify-between items-end gap-2">
+                <div class="flex flex-wrap justify-between items-end gap-2">
                     <div class="min-w-0">
                         <p class="text-[11px] font-medium text-emerald-100 mb-0.5">총 예치 원금</p>
-                        <p class="text-xl font-black tracking-tight">${totalPrincipal.toLocaleString()}원</p>
+                        <p class="text-xl font-black tracking-tight whitespace-nowrap">${totalPrincipal.toLocaleString()}원</p>
                     </div>
                     <div class="shrink-0 text-right">
-                        <p class="text-[9px] font-bold text-emerald-100">만기 시 예상 실수령 이자</p>
-                        <p class="text-xs font-black">+${totalPostTax.toLocaleString()}원</p>
+                        <p class="text-[10px] font-bold text-emerald-100">만기 시 예상 실수령 이자</p>
+                        <p class="text-sm font-black">+${totalPostTax.toLocaleString()}원</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-2 mt-2 pt-2 border-t border-white/20">
                     <span class="material-symbols-outlined text-[18px] text-emerald-100">event_upcoming</span>
                     <div class="min-w-0 flex-1">
-                        <p class="text-[9px] font-bold text-emerald-100">가장 가까운 만기</p>
-                        <p class="text-[11px] font-bold truncate">${nextMaturity ? `${escapeHTML(upcomingName)} · ${escapeHTML(String(nextMaturity.deposit.만기일).slice(0, 10))}` : '예정된 만기가 없습니다.'}</p>
+                        <p class="text-[10px] font-bold text-emerald-100">가장 가까운 만기</p>
+                        <p class="text-xs font-bold truncate">${nextMaturity ? `${escapeHTML(upcomingName)} · ${escapeHTML(String(nextMaturity.deposit.만기일).slice(0, 10))}` : '예정된 만기가 없습니다.'}</p>
                     </div>
                     ${nextMaturity ? `<span class="shrink-0 bg-white/20 rounded-full px-2 py-1 text-[10px] font-black">${maturityLabel}</span>` : ''}
                 </div>
@@ -381,15 +381,15 @@ window.renderAssetsList = () => {
         let opacityClass = '';
 
         if (isCanceled) {
-            statusBadge = `<span class="bg-red-100 text-red-600 px-1.5 py-0.5 rounded text-[9px] font-bold border border-red-200">중도해지</span>`;
+            statusBadge = `<span class="bg-red-100 text-red-600 px-1.5 py-0.5 rounded text-[10px] font-bold border border-red-200">중도해지</span>`;
             opacityClass = 'opacity-60 grayscale-[0.5]';
         } else if (d.상태 === '만기') {
-            statusBadge = `<span class="bg-gray-200 text-gray-600 px-1.5 py-0.5 rounded text-[9px] font-bold border border-gray-300">만기수령</span>`;
+            statusBadge = `<span class="bg-gray-200 text-gray-600 px-1.5 py-0.5 rounded text-[10px] font-bold border border-gray-300">만기수령</span>`;
             opacityClass = 'opacity-70';
         } else if (isMatured) {
-            statusBadge = `<span class="bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded text-[9px] font-bold border border-amber-200 animate-pulse">만기 도래!</span>`;
+            statusBadge = `<span class="bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded text-[10px] font-bold border border-amber-200 animate-pulse">만기 도래!</span>`;
         } else {
-            statusBadge = `<span class="bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded text-[9px] font-bold border border-emerald-100">운용중</span>`;
+            statusBadge = `<span class="bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded text-[10px] font-bold border border-emerald-100">운용중</span>`;
         }
 
         // 💡 1. 대표 연도 추출 및 구분선 삽입 (정렬 기준에 따라 다름)
@@ -420,7 +420,7 @@ window.renderAssetsList = () => {
                     ontoggle="setAssetYearExpanded(${itemYear}, this.open)">
                     <summary class="flex items-center justify-between cursor-pointer list-none px-3 py-2.5 rounded-xl bg-gray-100 text-sm font-black text-gray-700 active:bg-gray-200">
                         <span class="shrink-0">${itemYear}년 ${headerText}</span>
-                        <span class="flex flex-wrap items-center justify-end gap-x-2 text-[9px] font-bold">
+                        <span class="flex flex-wrap items-center justify-end gap-x-2 text-[10px] font-bold">
                             ${countLabels}
                             <span class="material-symbols-outlined text-base">expand_more</span>
                         </span>
@@ -439,34 +439,34 @@ window.renderAssetsList = () => {
             <div class="asset-deposit-card bg-white px-2.5 py-1.5 rounded-xl border border-gray-100 cursor-pointer hover:bg-gray-50 active:bg-gray-100 transition mb-1.5 ${opacityClass}">
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex min-w-0 items-center gap-1.5">
-                        <span class="shrink-0 inline-flex items-center gap-1 rounded-md ${isClosed ? (isCanceled ? 'bg-red-50 border-red-200 text-red-600' : 'bg-gray-100 border-gray-300 text-gray-500') : isDue ? 'bg-amber-50 border-amber-300 text-amber-700' : 'bg-emerald-50 border-emerald-200 text-emerald-800'} border px-1.5 py-0.5 text-[9px] font-extrabold font-mono tabular-nums shadow-sm ${isDue ? 'ring-1 ring-amber-200' : ''}" ${isClosed ? `title="${isCanceled ? '중도해지' : '만기수령'} 완료"` : isDue ? 'title="만기 도래 · 확인 필요"' : ''}>
+                        <span class="shrink-0 inline-flex items-center gap-1 rounded-md ${isClosed ? (isCanceled ? 'bg-red-50 border-red-200 text-red-600' : 'bg-gray-100 border-gray-300 text-gray-500') : isDue ? 'bg-amber-50 border-amber-300 text-amber-700' : 'bg-emerald-50 border-emerald-200 text-emerald-800'} border px-1.5 py-0.5 text-[10px] font-extrabold font-mono tabular-nums shadow-sm ${isDue ? 'ring-1 ring-amber-200' : ''}" ${isClosed ? `title="${isCanceled ? '중도해지' : '만기수령'} 완료"` : isDue ? 'title="만기 도래 · 확인 필요"' : ''}>
                             <span class="${isClosed ? 'line-through decoration-current' : ''}">${depositIndices.get(d.ID) || ''}</span>
-                            ${isClosed ? `<span class="text-[10px] leading-none" aria-label="${isCanceled ? '중도해지' : '만기수령'} 완료">${isCanceled ? '×' : '✓'}</span>` : isDue ? '<span class="text-[11px] leading-none">!</span>' : ''}
+                            ${isClosed ? `<span class="text-[11px] leading-none" aria-label="${isCanceled ? '중도해지' : '만기수령'} 완료">${isCanceled ? '×' : '✓'}</span>` : isDue ? '<span class="text-[11px] leading-none">!</span>' : ''}
                         </span>
-                        <p class="min-w-0 text-xs font-black text-gray-800 truncate">${escapeHTML(d.은행)} <span class="font-medium text-gray-500">${escapeHTML(d.종류)}</span></p>
+                        <p class="min-w-0 text-sm font-bold text-gray-800 truncate">${escapeHTML(d.은행)} <span class="text-xs font-medium text-gray-500">${escapeHTML(d.종류)}</span></p>
                     </div>
-                    <span class="shrink-0 text-[10px] font-black text-emerald-700">연 ${Number(d.이율).toFixed(2)}%</span>
+                    <span class="shrink-0 text-sm font-bold text-emerald-700">연 ${Number(d.이율).toFixed(2)}%</span>
                 </div>
                 <div class="flex items-center gap-1 mt-1 mb-1.5">
-                    <span class="text-[8px] font-bold text-blue-600 bg-blue-50 px-1 py-0.5 rounded">${escapeHTML(d.명의자)}</span>
-                    ${d.과세여부 ? `<span class="text-[8px] font-bold text-gray-500 bg-gray-50 px-1 py-0.5 rounded">${escapeHTML(d.과세여부)}</span>` : ''}
+                    <span class="text-[10px] font-bold text-blue-600 bg-blue-50 px-1 py-0.5 rounded">${escapeHTML(d.명의자)}</span>
+                    ${d.과세여부 ? `<span class="text-[10px] font-bold text-gray-500 bg-gray-50 px-1 py-0.5 rounded">${escapeHTML(d.과세여부)}</span>` : ''}
                     ${statusBadge}
                 </div>
-                <div class="grid grid-cols-3 gap-1 py-1.5 border-y border-gray-100">
+                <div class="flex flex-wrap justify-between gap-x-2 gap-y-1 py-1.5 border-y border-gray-100">
                     <div class="min-w-0">
-                        <p class="text-[8px] font-bold text-gray-400">원금</p>
-                        <p class="text-[9px] font-black text-gray-800 whitespace-nowrap tracking-tight">${calc.principal.toLocaleString()}원</p>
+                        <p class="text-[10px] font-bold text-gray-400">원금</p>
+                        <p class="text-xs font-black text-gray-800 whitespace-nowrap tracking-tight">${calc.principal.toLocaleString()}원</p>
                     </div>
                     <div class="min-w-0 text-center">
-                        <p class="text-[8px] font-bold text-gray-400">세전 이자</p>
-                        <p class="text-[9px] font-bold text-gray-700 whitespace-nowrap tracking-tight">+${calc.preTax.toLocaleString()}원</p>
+                        <p class="text-[10px] font-bold text-gray-400">세전 이자</p>
+                        <p class="text-xs font-bold text-gray-700 whitespace-nowrap tracking-tight">+${calc.preTax.toLocaleString()}원</p>
                     </div>
                     <div class="min-w-0 text-right">
-                        <p class="text-[8px] font-bold text-gray-400">세후 이자</p>
-                        <p class="text-[9px] font-black text-emerald-600 whitespace-nowrap tracking-tight">+${calc.postTax.toLocaleString()}원</p>
+                        <p class="text-[10px] font-bold text-gray-400">세후 이자</p>
+                        <p class="text-xs font-black text-emerald-600 whitespace-nowrap tracking-tight">+${calc.postTax.toLocaleString()}원</p>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-2 mt-1.5 text-[9px] font-medium text-gray-500">
+                <div class="grid grid-cols-2 gap-2 mt-1.5 text-[11px] font-medium text-gray-500">
                     <span class="truncate">가입 ${escapeHTML(d.가입일)}</span>
                     <span class="truncate text-right">만기 ${escapeHTML(d.만기일)}</span>
                 </div>

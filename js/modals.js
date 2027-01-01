@@ -581,7 +581,7 @@ window.openMonthlyModal = function (type) {
             container.insertAdjacentHTML(
                 'beforeend',
                 `<div class="mt-5 mb-2 border-b border-gray-100 px-1 pb-1">
-                    <button type="button" data-date="${date}" data-type="${type}" aria-controls="${contentId}" aria-expanded="${!isCollapsed}" onclick="toggleMonthlyModalDateGroup(this)" class="w-full min-h-10 text-xs font-bold text-gray-500 flex items-center gap-1 text-left">
+                    <button type="button" data-date="${date}" data-type="${type}" aria-controls="${contentId}" aria-expanded="${!isCollapsed}" onclick="toggleMonthlyModalDateGroup(this)" class="w-full py-2 -my-2 text-xs font-bold text-gray-500 flex items-center gap-1 text-left">
                         <span class="material-symbols-outlined text-[14px]">calendar_today</span>
                         <span class="flex-1">${displayDate}</span>
                         <span data-monthly-summary class="${isCollapsed ? 'flex' : 'hidden'} items-center gap-2 text-[10px] font-semibold">
