@@ -300,6 +300,41 @@
             await wait(300);
         },
 
+        async 생활추이() {
+            const weight = (ID, Person, Date, Value) => ({ ID, TypeID: 't', Person, Date, Value });
+            window.lifeRecords = [
+                weight('w1', '남편', '2026-06-01', 75),
+                weight('w2', '남편', '2026-09-01', 74),
+                weight('w3', '아내', '2026-12-01', 55),
+                weight('w4', '남편', '2026-12-10', 73),
+                weight('w5', '아내', '2026-12-20', 54),
+            ];
+            switchTab('life-trends', '추이', el('nav-btn-sub'));
+            const chart = () => {
+                const { labels, datasets } = window.lifeTrendChart.data;
+                return JSON.stringify([labels, datasets.map((dataset) => dataset.data)]);
+            };
+            const family = chart();
+            check('가족 전체 추이는 모든 날짜를 함께 표시한다', window.lifeTrendChart.data.labels.length === 5, family);
+            document.querySelector('[data-life-person="아내"]').click();
+            check(
+                '한 사람의 추이는 그 사람의 첫 기록부터 시작한다',
+                chart() === JSON.stringify([['2026-12-01', '2026-12-20'], [[55, 54]]]),
+                chart()
+            );
+            document.querySelector('[data-life-person="아내"]').click();
+            check('선택을 해제하면 가족 전체로 돌아온다', chart() === family);
+
+            window.lifeTypes = [{ ID: 'g', Name: '골프 이용권', Kind: 'counter', Unit: '회', Active: true }];
+            window.lifeRecords = [
+                { ID: 'g1', TypeID: 'g', Person: '', Date: '2026-06-01', Value: 20 },
+                { ID: 'g2', TypeID: 'g', Person: '아내', Date: '2026-07-01', Value: -1 },
+            ];
+            renderLifeTrend();
+            document.querySelector('[data-life-person="가족 전체"]').click();
+            check('이용권 추이는 선택해도 그대로 표시된다', chart() === JSON.stringify([['2026-06-01', '2026-07-01'], [[20, 19]]]), chart());
+        },
+
         async 검색과자동완성() {
             switchCountry('KR');
             globalCategories.push({ Type: 'expense', Value: 'old', Label: '간식' });

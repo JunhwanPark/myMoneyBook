@@ -316,7 +316,6 @@ window.renderLifeTrend = () => {
     canvas.classList.remove('hidden');
     empty.classList.add('hidden');
     const isCounter = String(type.Kind).toLowerCase() === 'counter';
-    const dateLabels = [...new Set(records.map((record) => String(record.Date || '').slice(0, 10)))].filter(Boolean);
     const people = isCounter ? ['가족 전체'] : [...new Set(records.map(lifePersonKey))];
     const colors = ['#d97706', '#0f766e', '#e11d48', '#7c3aed', '#2563eb'];
     if (
@@ -328,6 +327,11 @@ window.renderLifeTrend = () => {
     const selectedPerson = window.lifeTrendSelectedPerson?.typeId === String(type.ID)
         ? window.lifeTrendSelectedPerson.person
         : null;
+    // 한 사람만 볼 때는 가로축도 그 사람이 기록한 날짜로만 구성해 첫 기록부터 시작합니다.
+    const axisRecords = selectedPerson && !isCounter
+        ? records.filter((record) => lifePersonKey(record) === selectedPerson)
+        : records;
+    const dateLabels = [...new Set(axisRecords.map((record) => String(record.Date || '').slice(0, 10)))].filter(Boolean);
     const valueByPersonAndDate = new Map(people.map((person) => [person, new Map()]));
     const latestValues = new Map();
 
