@@ -1,0 +1,353 @@
+// 브라우저 안에서 실행되는 시나리오. 가짜 Google 로그인과 가짜 서버를 사용합니다.
+(() => {
+    const ME = 'me@example.com';
+    const OTHER = 'other@example.com';
+    const TRICKY = `O'Bank "A" <b>\\`;
+    const results = [];
+    const check = (name, passed, detail = '') => results.push({ name, passed: Boolean(passed), detail: String(detail) });
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const el = (id) => document.getElementById(id);
+    const isHidden = (id) => el(id).classList.contains('hidden');
+    const ids = (records) => records.map((record) => record.ID).join();
+    const memo = (name, pay = '현금', detail = '') => `${name}\nPAY:${pay}\nDISC:0\n${detail}`;
+    const expense = (ID, Date, Category, Memo) => ({ ID, Date, Type: 'expense', Category, Amount: 1000, Memo });
+
+    // ---------- 가짜 로그인 ----------
+    let autoLogin = true;
+    let promptCount = 0;
+    const credential = (email = ME) => {
+        const encode = (value) =>
+            btoa(JSON.stringify(value)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+        const now = Math.floor(Date.now() / 1000);
+        return `${encode({ alg: 'none' })}.${encode({ email, iat: now, exp: now + 3600, nonce: Math.random() })}.x`;
+    };
+    const login = (email) => window.handleCredentialResponse({ credential: credential(email) });
+    const expireToken = () => (window.googleAuthTokenExpiresAt = 0);
+    window.google = {
+        accounts: {
+            id: {
+                renderButton() {},
+                cancel() {},
+                prompt() {
+                    promptCount++;
+                    if (autoLogin) setTimeout(() => login(), 20);
+                },
+            },
+        },
+    };
+
+    // ---------- 가짜 서버 ----------
+    const db = {
+        KR: [expense('k1', '2026-12-30', 'a', memo('커피'))],
+        CN: [expense('c1', '2026-12-29', 'a', memo('면'))],
+    };
+    let categories = [
+        { Type: 'expense', Value: 'a', Label: '카페' },
+        { Type: 'asset_bank', Value: 'b1', Label: TRICKY },
+    ];
+    const deposits = [
+        {
+            ID: 'd1', 가입일: '2026-01-01', 만기일: '2027-06-01', 종류: '적금', 원금: 1, 이율: 1,
+            과세여부: '일반', 세전이자: 1, 세후이자: 1, 명의자: '가', 은행: '없어진은행', 상태: '',
+        },
+    ];
+    let sent = [];
+    let serverDown = false;
+    let rejectNext = 0;
+    let hold = null;
+    let nextId = 1;
+    const sentActions = () => sent.filter((request) => request.action !== 'sync');
+    const realFetch = window.fetch.bind(window);
+    const reply = (body) => new Response(JSON.stringify(body));
+    window.fetch = async (url, options) => {
+        if (url !== GAS_URL) return reply({});
+        const request = JSON.parse(options.body);
+        sent.push(request);
+        if (serverDown) throw new TypeError('network');
+        if (rejectNext > 0 || jwt_decode(request.token).email === OTHER) {
+            rejectNext--;
+            return reply({ status: 'error', message: 'Unauthorized Access: 테스트' });
+        }
+        if (request.action === 'sync') {
+            return reply({
+                status: 'success', dataByCountry: db, categories, deposits, dividends: [], lifeRecords: [],
+                lifeTypes: [{ ID: 't', Name: '몸무게', Kind: 'measurement', Unit: 'kg', Active: true }],
+            });
+        }
+        if (hold) await hold;
+        const id = `srv${nextId++}`;
+        if (request.action === 'create') db[request.country].push(expense(id, request.date, request.category, request.memo));
+        if (request.action === 'add_category') {
+            categories = [...categories, { Type: request.catType, Value: id, Label: request.catLabel }];
+        }
+        if (request.action === 'delete_category') {
+            categories = categories.filter((category) => category.Value !== request.catValue);
+        }
+        return reply({ status: 'success', id });
+    };
+    window.confirm = () => true;
+
+    // ---------- 시나리오 ----------
+    const scenarios = {
+        async 정적검사() {
+            const names = new Set();
+            for (const source of document.querySelectorAll('*')) {
+                for (const attribute of source.attributes) {
+                    if (!/^on[a-z]+$/.test(attribute.name)) continue;
+                    for (const [, name] of attribute.value.matchAll(/(?<![.\w\\])([A-Za-z_]\w*)\(/g)) names.add(name);
+                }
+            }
+            names.delete('if');
+            const missing = [...names].filter((name) => typeof window[name] !== 'function');
+            check('화면의 모든 버튼이 실제 함수에 연결된다', names.size > 20 && !missing.length, missing);
+            check(
+                '외부 라이브러리가 고정 버전과 해시로 로드된다',
+                window.FullCalendar && window.Chart && window.ChartDataLabels && window.jwt_decode &&
+                    [...document.querySelectorAll('script[src*="jsdelivr"]')].every(
+                        (script) => script.integrity && /@\d+\.\d+\.\d+\//.test(script.src)
+                    )
+            );
+        },
+
+        async 로그인() {
+            localStorage.setItem('ledgerCache_ALL', JSON.stringify({ dataByCountry: db, categories }));
+            await login(OTHER);
+            check(
+                '다른 계정에는 저장된 가계부를 보여주지 않는다',
+                isHidden('main-app') && el('login-error').textContent.includes('등록되지') && !globalData.length
+            );
+            serverDown = true;
+            await login();
+            check('서버 연결 실패를 안내한다', isHidden('main-app') && el('login-error').textContent.includes('연결'));
+            serverDown = false;
+            await login();
+            await wait(50);
+            check('허용된 계정은 데이터를 불러온다', !isHidden('main-app') && ids(globalData) === 'k1');
+            switchAppMode('KR');
+        },
+
+        async 로그인갱신() {
+            const fillForm = (name) => {
+                openAddModal();
+                el('input-date').value = '2026-12-31';
+                el('input-amount').value = '3,000';
+                el('input-item-name').value = name;
+            };
+            fillForm('점심');
+            await wait(30);
+            autoLogin = false;
+            expireToken();
+            sent = [];
+            const saving = saveRecord();
+            await wait(50);
+            check('만료되면 입력창을 둔 채 로그인을 요청한다', !isHidden('reauth-modal') && !sent.length);
+            cancelGoogleReauth();
+            await saving;
+            await wait(400);
+            check(
+                '갱신을 취소해도 입력 내용이 남는다',
+                !isHidden('add-modal') && el('input-item-name').value === '점심' && !el('save-btn').disabled
+            );
+
+            const pending = postToGas({ action: 'noop' });
+            await login(OTHER);
+            check('다른 계정으로는 갱신할 수 없다', !isHidden('reauth-modal') && !isHidden('reauth-error'));
+            await login();
+            await pending;
+            check('같은 계정으로 갱신된다', isHidden('reauth-modal'));
+            await wait(200);
+
+            autoLogin = true;
+            expireToken();
+            const promptsBefore = promptCount;
+            await Promise.all([postToGas({ action: 'noop' }), postToGas({ action: 'noop' })]);
+            check('동시 요청은 로그인을 한 번만 갱신한다', promptCount === promptsBefore + 1);
+            await wait(200);
+
+            sent = [];
+            rejectNext = 1;
+            const response = await postToGas({ action: 'noop' });
+            check(
+                '서버가 거부하면 새 토큰으로 한 번 재시도한다',
+                (await response.json()).status === 'success' && sent.length === 2 && sent[0].token !== sent[1].token
+            );
+            await wait(200);
+        },
+
+        async 저장중국가전환() {
+            let release;
+            hold = new Promise((resolve) => (release = resolve));
+            sent = [];
+            const saving = saveRecord(); // 앞 시나리오에서 남은 입력을 저장합니다.
+            await wait(50);
+            switchCountry('CN');
+            release();
+            await saving;
+            hold = null;
+            const cached = JSON.parse(localStorage.getItem('ledgerCache_ALL')).dataByCountry;
+            check('저장 요청은 한 번만 보낸다', sentActions().length === 1);
+            check(
+                '저장 중 국가를 바꿔도 내역이 섞이지 않는다',
+                allCountryData.KR.length === 2 && ids(globalData) === 'c1' && cached.KR.length === 2 && ids(cached.CN) === 'c1'
+            );
+            check('국가별 중복 캐시를 만들지 않는다', !localStorage.getItem('ledgerCache_KR'));
+            switchCountry('KR');
+            check('돌아오면 저장한 내역이 보인다', globalData.length === 2);
+            await wait(400);
+        },
+
+        async 이름변경() {
+            switchCountry('KR');
+            sent = [];
+            openCategoryModal();
+            prepareEditCategory('a', '카페', 'expense');
+            el('new-cat-label').value = '커피';
+            await submitEditCategory('a');
+            check(
+                '카테고리는 ID를 유지하고 이름만 바꾼다',
+                sentActions().length === 1 && sent[0].action === 'update_category' && sent[0].catValue === 'a'
+            );
+            closeCategoryModal();
+            await wait(200);
+        },
+
+        async 특수문자이름() {
+            globalCards = [{ Type: 'card_KR', Value: 'card1', Label: `${TRICKY}|15` }];
+            globalCategories = [{ Type: 'expense', Value: 'q', Label: TRICKY }, ...globalCategories];
+            currentDisplayDate = new Date(2026, 11, 1);
+            globalData = [expense('q1', '2026-12-30', 'q', memo('따옴표', TRICKY))];
+
+            openCardModal();
+            el('card-list-container').querySelector('button').click();
+            check('카드 수정 버튼이 이름을 그대로 전달한다', el('new-card-label').value === TRICKY);
+            closeCardModal();
+            await wait(400);
+
+            openCategoryModal();
+            [...el('category-list-container').children]
+                .find((item) => item.dataset.id === 'q')
+                .querySelector('button')
+                .click();
+            check('카테고리 수정 버튼이 이름을 그대로 전달한다', el('new-cat-label').value === TRICKY);
+            check(
+                '카테고리 관리에 자산 항목이 나오지 않는다',
+                [...el('category-list-container').children].every((item) => item.dataset.id !== 'b1')
+            );
+            closeCategoryModal();
+            await wait(200);
+
+            renderCategoryDropdown('expense');
+            check('카테고리 선택지에 이름이 그대로 보인다', [...el('input-category').options].some((o) => o.text === TRICKY));
+
+            switchTab('stats', '통계', el('nav-btn-stats'));
+            el('card-stats-container').querySelector('[onclick*="openCardDetailModal"]').click();
+            check(
+                '카드 통계에서 상세 내역이 열린다',
+                !isHidden('card-detail-modal') && el('card-detail-title').textContent.startsWith(TRICKY)
+            );
+            const orderBefore = listSortOrder;
+            el('card-detail-list-container').querySelector('button').click();
+            check('카드 상세의 정렬 버튼이 동작한다', listSortOrder !== orderBefore);
+            closeCardDetailModal();
+            openCategoryDetailModal(TRICKY, 'expense', '2026-12');
+            el('weekly-list-container').querySelector('button').click();
+            check('카테고리 상세의 정렬 버튼이 동작한다', listSortOrder === orderBefore);
+            closeWeeklyModal();
+            await wait(400);
+            await loadDailyRecords(true);
+        },
+
+        async 자산() {
+            switchCountry('ASSETS');
+            switchTab('assets-settings', '자산설정', el('nav-btn-settings'));
+            document.querySelector('[onclick*="asset_bank"]').click();
+            const list = el('asset-config-list-container');
+            check('자산 설정이 열린다', !isHidden('asset-config-modal') && list.textContent.includes(TRICKY));
+            el('new-asset-config-label').value = '새은행';
+            await addAssetConfig();
+            check('자산 항목을 추가한다', list.children.length === 2);
+            for (let i = 0; i < 50 && !window.assetConfigSortable; i++) await wait(100);
+            check('순서 변경 라이브러리가 해시 검사를 통과한다', window.assetConfigSortable);
+            list.querySelector('[data-id="b1"] button').click();
+            await wait(150);
+            check('자산 항목을 삭제한다', list.children.length === 1);
+            closeAssetConfigModal();
+            await wait(200);
+
+            openDepositModal('d1');
+            sent = [];
+            await saveDeposit();
+            await wait(400);
+            check('목록에서 지운 은행도 기존 예적금에 유지된다', sentActions()[0]?.bank === '없어진은행');
+        },
+
+        async 생활기록() {
+            switchAppMode('LIFE');
+            let release;
+            hold = new Promise((resolve) => (release = resolve));
+            openLifeRecordModal();
+            el('life-record-value').value = '71';
+            await saveLifeRecord();
+            await wait(300);
+            el('life-record-list').querySelector('button').click();
+            check('저장 중인 기록은 열리지 않는다', isHidden('life-record-modal'));
+            release();
+            hold = null;
+            await wait(100);
+            el('life-record-list').querySelector('button').click();
+            check('저장된 기록은 바로 열린다', !isHidden('life-record-modal') && el('life-record-value').value === '71');
+            closeLifeRecordModal();
+            await wait(300);
+        },
+
+        async 검색과자동완성() {
+            switchCountry('KR');
+            globalCategories.push({ Type: 'expense', Value: 'old', Label: '간식' });
+            globalData = [
+                expense('1', '2026-12-30', 'a', memo('커피', '신한', '회사 앞')),
+                expense('2', '2026-01-05', 'old', memo('커피')),
+            ];
+            const count = (keyword) => {
+                renderDailyList(globalData, keyword);
+                return el('daily-list-container').querySelectorAll('.transaction-type-icon').length;
+            };
+            check('저장용 표시는 검색되지 않는다', ['0', 'pay', 'disc'].every((keyword) => count(keyword) === 0));
+            check(
+                '이름·카드·메모·카테고리로 검색한다',
+                count('커피') === 2 && count('신한') === 1 && count('회사') === 1 && count('간식') === 1
+            );
+            const suggested = () => {
+                showSuggestions('커피');
+                return currentSuggestions[0][1].expense;
+            };
+            const newestFirst = suggested();
+            globalData.reverse();
+            check('자동완성은 최근 카테고리를 추천한다', newestFirst === 'a' && suggested() === 'a');
+        },
+
+        async 화면() {
+            switchTab('monthly', '달력', el('nav-btn-sub'));
+            await wait(400);
+            check('달력이 표시된다', document.querySelectorAll('.fc-daygrid-day').length >= 28);
+            for (const mode of ['expense', 'income', 'cumulative', 'comparison']) setChartMode(mode);
+            switchTab('stats', '통계', el('nav-btn-stats'));
+            check('통계 차트가 표시된다', Chart.getChart(el('mainChart')));
+            openMonthlyFamilyReport();
+            check('월간 리포트가 표시된다', el('family-report-content').children.length > 2);
+            closeMonthlyFamilyReport();
+        },
+    };
+
+    window.addEventListener('load', async () => {
+        localStorage.clear();
+        currentCountry = 'KR';
+        for (const [name, run] of Object.entries(scenarios)) {
+            try {
+                await run();
+            } catch (error) {
+                check(`${name} 시나리오 실행`, false, error.stack);
+            }
+        }
+        await realFetch('/result', { method: 'POST', body: JSON.stringify(results) });
+    });
+})();

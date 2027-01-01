@@ -33,7 +33,7 @@ window.renderCategoryDropdown = (type) => {
             return a.Label.localeCompare(b.Label);
         })
         .forEach((c) =>
-            select.insertAdjacentHTML('beforeend', `<option value="${c.Value}">${c.Label}</option>`)
+            select.insertAdjacentHTML('beforeend', `<option value="${escapeHTML(c.Value)}">${escapeHTML(c.Label)}</option>`)
         );
 };
 
@@ -188,13 +188,13 @@ window.openCardModal = () => {
             `<li class="py-1.5 flex justify-between items-center">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-medium text-gray-800">${escapeHTML(name)}</span>
-                    <span class="text-[10px] text-gray-400">기준: ${displayDay}</span>
+                    <span class="text-[10px] text-gray-400">기준: ${escapeHTML(displayDay)}</span>
                 </div>
                 <div class="flex gap-1 shrink-0">
-                    <button onclick="prepareEditCard('${c.Value}', '${escapeHTML(name)}', '${dayStr}')" class="text-gray-400 hover:text-blue-500 transition p-1">
+                    <button onclick="prepareEditCard(${inlineArg(c.Value)}, ${inlineArg(name)}, ${inlineArg(dayStr)})" class="text-gray-400 hover:text-blue-500 transition p-1">
                         <span class="material-symbols-outlined text-sm">edit</span>
                     </button>
-                    <button onclick="if(typeof deleteCard === 'function') deleteCard('${c.Value}')" class="text-gray-400 hover:text-red-500 transition p-1">
+                    <button onclick="if(typeof deleteCard === 'function') deleteCard(${inlineArg(c.Value)})" class="text-gray-400 hover:text-red-500 transition p-1">
                         <span class="material-symbols-outlined text-sm">delete</span>
                     </button>
                 </div>
@@ -267,17 +267,17 @@ window.openCategoryModal = () => {
 
             container.insertAdjacentHTML(
                 'beforeend',
-                `<li class="py-2 flex justify-between items-center gap-2 bg-white" data-id="${c.Value}">
+                `<li class="py-2 flex justify-between items-center gap-2 bg-white" data-id="${escapeHTML(c.Value)}">
                     <div class="flex items-center gap-2 overflow-hidden flex-1">
                         <span class="material-symbols-outlined text-gray-400 cursor-grab active:cursor-grabbing hover:text-gray-600 drag-handle text-[18px] p-1">menu</span>
                         ${typeBadge}
-                        <span class="text-sm font-medium text-gray-800 truncate">${c.Label}</span>
+                        <span class="text-sm font-medium text-gray-800 truncate">${escapeHTML(c.Label)}</span>
                     </div>
                     <div class="flex gap-1 shrink-0">
-                        <button onclick="prepareEditCategory('${c.Value}', '${c.Label}', '${c.Type}')" class="text-gray-400 hover:text-blue-500 transition p-1">
+                        <button onclick="prepareEditCategory(${inlineArg(c.Value)}, ${inlineArg(c.Label)}, ${inlineArg(c.Type)})" class="text-gray-400 hover:text-blue-500 transition p-1">
                             <span class="material-symbols-outlined text-sm">edit</span>
                         </button>
-                        <button onclick="if(typeof deleteCategory === 'function') deleteCategory('${c.Value}')" class="text-gray-400 hover:text-red-500 transition p-1">
+                        <button onclick="if(typeof deleteCategory === 'function') deleteCategory(${inlineArg(c.Value)})" class="text-gray-400 hover:text-red-500 transition p-1">
                             <span class="material-symbols-outlined text-sm">delete</span>
                         </button>
                     </div>
@@ -308,7 +308,7 @@ window.openCategoryModal = () => {
     document.getElementById('category-modal').classList.remove('hidden');
     setTimeout(() => document.getElementById('category-modal').classList.remove('opacity-0'), 10);
     if (typeof Sortable === 'undefined') {
-        window.loadExternalScript('https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js')
+        window.loadSortable()
             .then(initializeSortable)
             .catch((error) => console.error('카테고리 정렬 라이브러리 로드 실패:', error));
     } else {
@@ -463,7 +463,7 @@ window.openCardDetailModal = function (cardName, prefix, mode = 'calendar') {
             'beforeend',
             `
             <div class="flex justify-end mb-3 px-1">
-                <button onclick="window.listSortOrder = window.listSortOrder === 'asc' ? 'desc' : 'asc'; localStorage.setItem('listSortOrder', window.listSortOrder); openCardDetailModal('${cardName}', '${prefix}', '${mode}');" class="flex items-center gap-1 text-[10px] text-gray-500 hover:text-gray-700 font-bold bg-white border border-gray-200 px-2 py-1.5 rounded-lg shadow-sm transition-all active:scale-95">
+                <button onclick="window.listSortOrder = window.listSortOrder === 'asc' ? 'desc' : 'asc'; localStorage.setItem('listSortOrder', window.listSortOrder); openCardDetailModal(${inlineArg(cardName)}, ${inlineArg(prefix)}, ${inlineArg(mode)});" class="flex items-center gap-1 text-[10px] text-gray-500 hover:text-gray-700 font-bold bg-white border border-gray-200 px-2 py-1.5 rounded-lg shadow-sm transition-all active:scale-95">
                     <span class="material-symbols-outlined text-[14px]">swap_vert</span>
                     ${sortText}
                 </button>
@@ -652,7 +652,7 @@ window.openCategoryDetailModal = function (categoryLabel, type, prefix) {
             'beforeend',
             `
             <div class="flex justify-end mb-2 px-1">
-                <button onclick="window.listSortOrder = window.listSortOrder === 'asc' ? 'desc' : 'asc'; localStorage.setItem('listSortOrder', window.listSortOrder); openCategoryDetailModal('${categoryLabel}', '${type}', '${prefix}');" class="flex items-center gap-1 text-[10px] text-gray-500 hover:text-gray-700 font-bold bg-white border border-gray-200 px-2 py-1.5 rounded-lg shadow-sm transition-all active:scale-95">
+                <button onclick="window.listSortOrder = window.listSortOrder === 'asc' ? 'desc' : 'asc'; localStorage.setItem('listSortOrder', window.listSortOrder); openCategoryDetailModal(${inlineArg(categoryLabel)}, ${inlineArg(type)}, ${inlineArg(prefix)});" class="flex items-center gap-1 text-[10px] text-gray-500 hover:text-gray-700 font-bold bg-white border border-gray-200 px-2 py-1.5 rounded-lg shadow-sm transition-all active:scale-95">
                     <span class="material-symbols-outlined text-[14px]">swap_vert</span>
                     ${sortText}
                 </button>

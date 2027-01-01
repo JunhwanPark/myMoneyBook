@@ -734,11 +734,11 @@ window.renderChart = function () {
         cardStatsList.forEach((stat) => {
             container.insertAdjacentHTML(
                 'beforeend',
-                `<div onclick="if(typeof openCardDetailModal === 'function') openCardDetailModal('${stat.name}', '${prefix}', '${window.cardStatMode}')" class="bg-gray-50 px-3 py-2 rounded-xl border border-gray-100 mb-2 shadow-sm cursor-pointer hover:bg-gray-200 active:scale-[0.99] transition flex justify-between items-center">
+                `<div onclick="if(typeof openCardDetailModal === 'function') openCardDetailModal(${inlineArg(stat.name)}, ${inlineArg(prefix)}, ${inlineArg(window.cardStatMode)})" class="bg-gray-50 px-3 py-2 rounded-xl border border-gray-100 mb-2 shadow-sm cursor-pointer hover:bg-gray-200 active:scale-[0.99] transition flex justify-between items-center">
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center mb-1">
-                            <span class="text-sm font-extrabold text-gray-800 leading-none truncate">${stat.name}</span>
-                            <span class="text-[10px] text-indigo-500 font-bold ml-1 shrink-0">기준: ${stat.displayDay}</span>
+                            <span class="text-sm font-extrabold text-gray-800 leading-none truncate">${escapeHTML(stat.name)}</span>
+                            <span class="text-[10px] text-indigo-500 font-bold ml-1 shrink-0">기준: ${escapeHTML(stat.displayDay)}</span>
                         </div>
                         <div class="text-[10px] text-gray-400 flex items-center gap-1">
                             <span class="material-symbols-outlined text-[12px]">calendar_today</span>
@@ -763,162 +763,6 @@ window.renderChart = function () {
         console.error('카드 리스트 렌더링 중 에러 발생:', e);
     }
 };
-
-// ==========================================
-// 📈 환율 미니 차트 (Sparkline) 팝업 기능
-// ==========================================
-window.exchangeMiniChartInstance = null;
-
-window.toggleExchangeRateChart = () => {
-    const popup = document.getElementById('exchange-chart-popup');
-    if (!popup) return;
-
-    if (popup.classList.contains('hidden')) {
-        popup.classList.remove('hidden');
-        if (typeof renderExchangeMiniChart === 'function') renderExchangeMiniChart();
-    } else {
-        popup.classList.add('hidden');
-    }
-};
-
-window.renderExchangeMiniChart = async () => {
-    const canvas = document.getElementById('exchangeMiniChart');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-
-    if (window.exchangeMiniChartInstance) {
-        window.exchangeMiniChartInstance.destroy();
-        window.exchangeMiniChartInstance = null;
-    }
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.font = "bold 11px 'Pretendard', sans-serif";
-    ctx.fillStyle = '#9ca3af';
-    ctx.fillText('실제 환율 데이터를 불러오는 중...', 10, 40);
-
-    try {
-        const labels = [];
-        const data = [];
-        const fetchPromises = [];
-        const today = new Date();
-
-        for (let i = 6; i >= 0; i--) {
-            const d = new Date(today);
-            d.setDate(d.getDate() - i);
-
-            const yyyy = d.getFullYear();
-            const mm = String(d.getMonth() + 1).padStart(2, '0');
-            const dd = String(d.getDate()).padStart(2, '0');
-            const dateString = `${yyyy}-${mm}-${dd}`;
-
-            labels.push(`${d.getMonth() + 1}/${d.getDate()}`);
-
-            const apiUrl =
-                i === 0
-                    ? 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/cny.json'
-                    : `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${dateString}/v1/currencies/cny.json`;
-
-            fetchPromises.push(
-                fetch(apiUrl)
-                    .then((res) => res.json())
-                    .then((json) => json.cny.krw)
-                    .catch((err) => null)
-            );
-        }
-
-        const results = await Promise.all(fetchPromises);
-
-        const currentRateEl = document.getElementById('cny-rate-value');
-        let fallbackRate = 185.0;
-        if (currentRateEl && currentRateEl.innerText !== '...') {
-            fallbackRate = parseFloat(currentRateEl.innerText.replace(/,/g, ''));
-        }
-
-        results.forEach((rate) => {
-            data.push(rate ? +rate.toFixed(2) : fallbackRate);
-        });
-
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        window.exchangeMiniChartInstance = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: labels,
-                datasets: [
-                    {
-                        data: data,
-                        borderColor: '#4f46e5',
-                        backgroundColor: 'rgba(79, 70, 229, 0.1)',
-                        borderWidth: 2,
-                        pointRadius: 3,
-                        pointBackgroundColor: '#ffffff',
-                        pointBorderColor: '#4f46e5',
-                        fill: true,
-                        tension: 0.4,
-                    },
-                ],
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    datalabels: {
-                        display: true,
-                        align: 'top',
-                        anchor: 'end',
-                        offset: 3,
-                        color: '#4f46e5',
-                        font: { size: 9, weight: '900' },
-                        formatter: function (value) {
-                            return value.toFixed(2);
-                        },
-                    },
-                    tooltip: {
-                        callbacks: {
-                            label: function (context) {
-                                return context.parsed.y + '원';
-                            },
-                        },
-                        displayColors: false,
-                        backgroundColor: 'rgba(0,0,0,0.8)',
-                        titleFont: { size: 10 },
-                        bodyFont: { size: 11, weight: 'bold' },
-                        padding: 8,
-                    },
-                },
-                scales: {
-                    x: { ticks: { font: { size: 9 }, color: '#9ca3af' }, grid: { display: false } },
-                    y: {
-                        display: false,
-                        min:
-                            Math.min(...data) -
-                            Math.max((Math.max(...data) - Math.min(...data)) * 0.25, 0.02),
-                        max:
-                            Math.max(...data) +
-                            Math.max((Math.max(...data) - Math.min(...data)) * 0.25, 0.02),
-                    },
-                },
-                layout: { padding: { top: 15, bottom: 0, left: 10, right: 10 } },
-            },
-        });
-    } catch (error) {
-        console.error('환율 데이터 로드 실패:', error);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.fillText('데이터를 불러오지 못했습니다.', 10, 40);
-    }
-};
-
-document.addEventListener('click', (e) => {
-    const popup = document.getElementById('exchange-chart-popup');
-    const badge = document.getElementById('exchange-rate-badge');
-
-    if (popup && badge && !popup.classList.contains('hidden')) {
-        if (!badge.contains(e.target) && !popup.contains(e.target)) {
-            popup.classList.add('hidden');
-        }
-    }
-});
 
 /**
  * 카테고리별 전월 대비 지출 비교 그래프

@@ -69,6 +69,16 @@ Google 스프레드시트에 데이터를 저장하고 GitHub Pages에서 실행
 5. `backend/`를 수정해 `main`에 푸시한 뒤 GitHub Actions 실행 결과를 확인합니다.
 6. Google ID 토큰 검증 코드를 처음 배포한 뒤 Apps Script 편집기에서 `authorizeGoogleTokenVerification`을 한 번 실행해 외부 요청 권한을 승인합니다. 이 함수는 권한만 확인하며 예시 토큰은 인증에 사용되지 않습니다.
 
+## 테스트
+
+Node.js 20 이상에서 추가 설치 없이 실행합니다. 가짜 로그인과 가짜 서버를 사용하므로 실제 스프레드시트에는 접근하지 않습니다.
+
+```
+node --test tests/backend.test.js tests/browser.test.js
+```
+
+브라우저 테스트에는 Chrome 또는 Edge와 인터넷 연결이 필요합니다. 푸시하면 GitHub Actions에서도 실행되며, 백엔드 테스트가 실패하면 Apps Script에 배포하지 않습니다.
+
 ## 휴대폰 홈 화면에 추가
 
 - **iPhone/iPad:** Safari의 공유 메뉴에서 **홈 화면에 추가**를 선택합니다.

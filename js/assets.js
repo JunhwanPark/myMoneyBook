@@ -1326,7 +1326,7 @@ window.openAssetConfigModal = (type, title) => {
         });
     };
     if (typeof Sortable === 'undefined') {
-        window.loadExternalScript('https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js')
+        window.loadSortable()
             .then(initializeSortable)
             .catch((error) => console.error('자산 목록 정렬 라이브러리 로드 실패:', error));
     } else {

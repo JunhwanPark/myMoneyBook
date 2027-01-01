@@ -34,10 +34,23 @@
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+        <!-- 외부 라이브러리는 검증한 버전으로 고정합니다. 버전을 올릴 때는 integrity 해시도 함께 바꿔야 합니다. -->
+        <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+        <script
+            src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"
+            integrity="sha384-5JIwZN3kuxX2zKsavvNmbZ3zhZZMUtu/eQiK3BbXukpSXp0Cd2ZP4OAYKx7mrPgI"
+            crossorigin="anonymous"
+        ></script>
+        <script
+            src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js"
+            integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS"
+            crossorigin="anonymous"
+        ></script>
+        <script
+            src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0/dist/chartjs-plugin-datalabels.min.js"
+            integrity="sha384-M00GJNq2IplZCB3+JOJEl2H0un45ODvqJSSnIc4DvG8gPn8RX5ToITFXcv3AvOx5"
+            crossorigin="anonymous"
+        ></script>
         <link
             href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined"
             rel="stylesheet"
@@ -47,7 +60,11 @@
         <link rel="preconnect" href="https://accounts.google.com" />
         <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
         <link rel="preload" href="https://accounts.google.com/gsi/client" as="script" />
-        <script src="https://cdn.jsdelivr.net/npm/jwt-decode/build/jwt-decode.min.js"></script>
+        <script
+            src="https://cdn.jsdelivr.net/npm/jwt-decode@3.1.2/build/jwt-decode.min.js"
+            integrity="sha384-bbvLVTaMuI1lAYZhuhtETqsHi6yyq8mOG1iICbFzqepTJRYOlYtF03P4qio9fsJ9"
+            crossorigin="anonymous"
+        ></script>
         <link rel="stylesheet" href="style.css" />
     </head>
     <body class="bg-gray-100 text-gray-800 font-sans">
@@ -1545,47 +1562,6 @@
                 <div class="overflow-y-auto no-scrollbar">
                     <ul id="asset-config-list-container" class="divide-y divide-gray-100"></ul>
                 </div>
-            </div>
-        </div>
-
-        <div
-            id="asset-owner-detail-modal"
-            class="hidden fixed inset-0 bg-black/40 z-[58] flex items-end justify-center transition-opacity opacity-0"
-        >
-            <div
-                id="asset-owner-detail-modal-content"
-                class="bg-white w-full h-[80vh] rounded-t-3xl p-6 transform translate-y-full transition-transform flex flex-col shadow-2xl"
-            >
-                <div class="flex justify-between items-center mb-4 shrink-0">
-                    <div>
-                        <h3 class="text-lg font-bold" id="owner-detail-title">명의자 상세 내역</h3>
-                        <div
-                            id="owner-detail-sort-controls"
-                            class="flex gap-1 bg-gray-100 p-0.5 rounded-lg mt-2 w-fit"
-                        >
-                            <button
-                                id="btn-owner-sort-end"
-                                class="px-2 py-1 text-[9px] font-bold rounded-md transition-all"
-                            >
-                                만기일순
-                            </button>
-                            <button
-                                id="btn-owner-sort-start"
-                                class="px-2 py-1 text-[9px] font-bold rounded-md transition-all"
-                            >
-                                가입일순
-                            </button>
-                        </div>
-                    </div>
-                    <button onclick="closeOwnerAssetDetail()" class="text-gray-400 p-1">
-                        <span class="material-symbols-outlined">close</span>
-                    </button>
-                </div>
-                <div id="owner-detail-stat-bar" class="mb-4 shrink-0"></div>
-                <div
-                    id="owner-detail-list-container"
-                    class="flex-1 overflow-y-auto no-scrollbar space-y-2 pb-6"
-                ></div>
             </div>
         </div>
 

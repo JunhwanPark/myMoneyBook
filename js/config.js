@@ -4,12 +4,16 @@ const GAS_URL =
 
 // 화면을 열 때 필요한 외부 라이브러리만 불러와 첫 화면의 다운로드와 실행 부담을 줄입니다.
 const externalScriptPromises = new Map();
-window.loadExternalScript = (src) => {
+window.loadExternalScript = (src, integrity) => {
     if (externalScriptPromises.has(src)) return externalScriptPromises.get(src);
 
     const promise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
         script.src = src;
+        if (integrity) {
+            script.integrity = integrity;
+            script.crossOrigin = 'anonymous';
+        }
         script.async = true;
         script.onload = () => resolve();
         script.onerror = () => {
@@ -22,6 +26,13 @@ window.loadExternalScript = (src) => {
     externalScriptPromises.set(src, promise);
     return promise;
 };
+
+// 목록 순서 변경 라이브러리: 버전을 올릴 때는 해시도 함께 바꿔야 합니다.
+window.loadSortable = () =>
+    window.loadExternalScript(
+        'https://cdn.jsdelivr.net/npm/sortablejs@1.15.7/Sortable.min.js',
+        'sha384-DgmC6Xe2bSN2WjTDXzWYbUbxyhNP+NNkGDR/g78pCXV7E7rcVTGxVg0uIVCUUcBc'
+    );
 
 // 앱 전역 상태 변수
 let currentUserEmail = '';

@@ -1,6 +1,9 @@
 window.showLoader = () => document.getElementById('global-loader')?.classList.remove('hidden');
 window.hideLoader = () => document.getElementById('global-loader')?.classList.add('hidden');
 
+// onclick="함수(...)" 안에 값을 문자열 인수로 넣습니다. 이름에 따옴표가 있어도 버튼이 깨지지 않습니다.
+window.inlineArg = (value) => escapeHTML(JSON.stringify(String(value ?? '')));
+
 window.readStoredArraySetting = (key) => {
     try {
         const value = JSON.parse(localStorage.getItem(key) || '[]');

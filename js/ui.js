@@ -603,7 +603,6 @@ document.addEventListener('DOMContentLoaded', window.initCountryByTimezone);
         'deposit-modal',
         'dividend-modal',
         'asset-config-modal',
-        'asset-owner-detail-modal',
         'combined-owner-detail-modal',
         'monthly-family-report',
         'local-assistant-panel',
@@ -671,11 +670,6 @@ document.addEventListener('DOMContentLoaded', window.initCountryByTimezone);
                 typeof closeAssetConfigModal === 'function'
             )
                 closeAssetConfigModal();
-            else if (
-                topModalId === 'asset-owner-detail-modal' &&
-                typeof closeOwnerAssetDetail === 'function'
-            )
-                closeOwnerAssetDetail();
             else if (
                 topModalId === 'combined-owner-detail-modal' &&
                 typeof closeCombinedOwnerDetail === 'function'

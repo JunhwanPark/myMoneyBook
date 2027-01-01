@@ -13,6 +13,9 @@ window.markCountryDataChanged = (country) => {
     window.countryDataVersions[country] = (window.countryDataVersions[country] || 0) + 1;
 };
 
+// 예전 버전이 국가별로 중복 저장하던 캐시를 지웁니다. 지금은 ledgerCache_ALL만 사용합니다.
+['ledgerCache_KR', 'ledgerCache_CN'].forEach((key) => localStorage.removeItem(key));
+
 window.updateCachedCountryData = (country, records) => {
     window.allCountryData[country] = [...records];
     try {
@@ -24,11 +27,6 @@ window.updateCachedCountryData = (country, records) => {
         };
         allCache.dataByCountry[country] = [...records];
         localStorage.setItem(allCacheKey, JSON.stringify(allCache));
-
-        const countryCacheKey = `ledgerCache_${country}`;
-        const countryCache = JSON.parse(localStorage.getItem(countryCacheKey) || '{}');
-        countryCache.data = [...records];
-        localStorage.setItem(countryCacheKey, JSON.stringify(countryCache));
     } catch (error) {
         console.warn('저장된 거래 캐시를 갱신하지 못했습니다.', error);
     }
@@ -373,15 +371,13 @@ window.fetchExchangeRate = async () => {
 // 🚀 최적화된 데이터 로드 함수 (SWR 캐싱 패턴 적용)
 // ==========================================
 window.loadDailyRecords = async (isSilent = false) => {
-    const requestedCountry = currentCountry;
     const requestedDataVersions = { ...window.countryDataVersions };
     const requestedLifeDataVersion = window.lifeDataVersion || 0;
     const cacheKey = 'ledgerCache_ALL';
 
     // 💡 1. 앱을 켜자마자 로컬 스토리지에 캐시된 어제 데이터가 있다면 즉시 화면에 렌더링!
     if (!isSilent) {
-        const cachedString =
-            localStorage.getItem(cacheKey) || localStorage.getItem(`ledgerCache_${requestedCountry}`);
+        const cachedString = localStorage.getItem(cacheKey);
         if (cachedString) {
             try {
                 const result = JSON.parse(cachedString);

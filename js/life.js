@@ -213,7 +213,7 @@ window.renderLifeRecords = () => {
 
         dateGroup.insertAdjacentHTML(
             'beforeend',
-            `<button type="button" onclick="openLifeRecordModal('${lifeEscape(record.ID)}')" class="w-full min-h-[52px] text-left bg-white px-2.5 py-1.5 rounded-xl mb-2 flex justify-between items-center gap-2 border border-gray-100 shadow-sm active:bg-gray-50 transition">
+            `<button type="button" onclick="openLifeRecordModal(${inlineArg(record.ID)})" class="w-full min-h-[52px] text-left bg-white px-2.5 py-1.5 rounded-xl mb-2 flex justify-between items-center gap-2 border border-gray-100 shadow-sm active:bg-gray-50 transition">
                 <span class="flex-1 min-w-0">
                     <span class="flex items-center gap-1.5 min-w-0">
                         <span class="life-record-type-icon life-record-type-icon--${typeIcon.tone} w-7 h-7 rounded-full flex items-center justify-center shrink-0"><span class="life-record-type-emoji text-sm">${typeIcon.name}</span></span>
@@ -249,7 +249,7 @@ window.renderLifeTypes = () => {
             return `<div class="bg-white border border-gray-100 rounded-xl px-3 py-2.5 flex items-center gap-3 shadow-sm ${active ? '' : 'opacity-60'}">
                 <span class="life-record-type-icon life-record-type-icon--${typeIcon.tone} w-9 h-9 rounded-full flex items-center justify-center shrink-0"><span class="life-record-type-emoji text-[19px]">${typeIcon.name}</span></span>
                 <span class="flex-1 min-w-0"><span class="block text-sm font-bold text-gray-800 truncate">${lifeEscape(type.Name)}</span><span class="block text-[10px] text-gray-400 mt-0.5">${isCounter ? '횟수·잔여량 누적' : '날짜별 측정값'} · ${lifeEscape(type.Unit)}</span></span>
-                <button type="button" onclick="setLifeTypeActive('${lifeEscape(type.ID)}', ${!active})" class="shrink-0 rounded-lg px-2.5 py-1.5 text-[10px] font-bold ${active ? 'bg-gray-100 text-gray-500' : 'bg-teal-50 text-teal-700'}">${active ? '보관' : '다시 사용'}</button>
+                <button type="button" onclick="setLifeTypeActive(${inlineArg(type.ID)}, ${!active})" class="shrink-0 rounded-lg px-2.5 py-1.5 text-[10px] font-bold ${active ? 'bg-gray-100 text-gray-500' : 'bg-teal-50 text-teal-700'}">${active ? '보관' : '다시 사용'}</button>
             </div>`;
         })
         .join('');
