@@ -174,9 +174,9 @@ window.renderDailyList = (data, searchKeyword = '') => {
             }
 
             const catLabel = globalCategories.find((c) => c.Value === d.Category)?.Label || '';
-            const parts = d.Memo ? d.Memo.split('|') : [];
-            if (parts.length > 1) parts[1] = '';
-            const searchableText = (parts.join(' ') + ' ' + catLabel).toLowerCase();
+            // 저장용 표시(PAY:, DISC:)는 제외하고 화면에 보이는 내용만 검색합니다.
+            const { itemName, payMethod, detailMemo } = parseMemo(d.Memo);
+            const searchableText = [itemName, payMethod, detailMemo, catLabel].join(' ').toLowerCase();
             return searchableText.includes(kw);
         });
         const navEl = document.getElementById('daily-month-navigation');
@@ -880,6 +880,7 @@ window.showSuggestions = (text) => {
     }
 
     const nameCategories = new Map();
+    const latestDates = new Map();
     if (typeof globalData !== 'undefined') {
         globalData.forEach((item) => {
             if (!item.Memo) return;
@@ -888,9 +889,14 @@ window.showSuggestions = (text) => {
             const name = parsed.itemName.trim();
 
             if (!name) return;
-            // globalData는 오래된 내역부터 순회하므로 타입별 최신 카테고리로 갱신합니다.
+            // 목록 순서와 관계없이 날짜가 가장 최근인 내역의 카테고리를 타입별로 사용합니다.
             const existing = nameCategories.get(name) || {};
-            existing[item.Type] = item.Category;
+            const dateKey = `${item.Type}:${name}`;
+            const date = String(item.Date || '').slice(0, 10);
+            if (date >= (latestDates.get(dateKey) || '')) {
+                existing[item.Type] = item.Category;
+                latestDates.set(dateKey, date);
+            }
             nameCategories.set(name, existing);
         });
     }

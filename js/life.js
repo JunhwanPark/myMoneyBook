@@ -429,6 +429,10 @@ window.openLifeRecordModal = (id = null) => {
         window.showToast('생활기록을 찾을 수 없습니다.');
         return;
     }
+    if (existingRecord?._pendingSaveId) {
+        window.showToast('아직 저장 중인 기록입니다. 잠시 후 다시 눌러 주세요.');
+        return;
+    }
     const availableTypes = window.lifeTypes.filter(
         (type) => lifeIsActive(type) || String(type.ID) === String(existingRecord?.TypeID)
     );
@@ -568,6 +572,8 @@ window.saveLifeRecord = async () => {
             if (result.id) optimisticRecord.ID = result.id;
             delete optimisticRecord._pendingSaveId;
             window.updateCachedLifeRecords?.();
+            // 목록의 임시 ID를 서버가 발급한 ID로 바꿉니다.
+            window.renderLifeMode();
             window.setSyncStatus('synced');
             window.showToast('생활기록을 저장했습니다.', 'success');
         } catch (error) {

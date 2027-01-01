@@ -567,6 +567,7 @@ function doPost(e) {
             }
 
             const rowIndex = findSheetRowByValue(depSheet, 1, payload.id);
+            if (rowIndex < 2) throw new Error('대상 예적금을 찾을 수 없습니다.');
 
             if (rowIndex > -1) {
                 if (action === 'delete_deposit') {
@@ -627,6 +628,7 @@ function doPost(e) {
             }
 
             const rowIndex = findSheetRowByValue(divSheet, 1, payload.id);
+            if (rowIndex < 2) throw new Error('대상 배당 기록을 찾을 수 없습니다.');
 
             if (rowIndex > -1) {
                 if (action === 'delete_dividend') {

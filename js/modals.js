@@ -243,7 +243,9 @@ window.openCategoryModal = () => {
     container.innerHTML = '';
 
     const savedOrder = window.readStoredArraySetting('categoryOrder');
-    const sortedCategories = [...globalCategories].sort((a, b) => {
+    // 은행·명의자 등 자산 항목은 자산 설정에서 따로 관리합니다.
+    const ledgerCategories = globalCategories.filter((c) => c.Type === 'income' || c.Type === 'expense');
+    const sortedCategories = ledgerCategories.sort((a, b) => {
         const idxA = savedOrder.indexOf(a.Value);
         const idxB = savedOrder.indexOf(b.Value);
         if (idxA !== -1 && idxB !== -1) return idxA - idxB;
