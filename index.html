@@ -712,11 +712,11 @@
                 id="spending-ticker"
                 class="spending-ticker hidden"
                 role="group"
-                aria-label="월간 가족 리포트 바로가기와 이번 달 지출 비교"
+                aria-label="월간 가족 리포트 바로가기와 모드별 정보"
             >
                 <button id="spending-ticker-label" type="button" onclick="openMonthlyFamilyReport()" aria-label="월간 가족 리포트 열기" title="월간 가족 리포트 열기" class="spending-ticker-label"><span data-ticker-label-text>월간 리포트</span><span class="material-symbols-outlined text-[11px] opacity-60">summarize</span></button>
                 <div class="spending-ticker-window">
-                    <div class="spending-ticker-track" role="status" aria-live="polite">
+                    <div class="spending-ticker-track">
                         <span id="spending-ticker-message"></span>
                         <span id="spending-ticker-copy" aria-hidden="true"></span>
                     </div>
@@ -1636,6 +1636,7 @@
         <script src="js/modals.js"></script>
         <script src="js/ledger.js"></script>
         <script src="js/life.js"></script>
+        <script src="js/ticker.js"></script>
         <script src="js/assistant.js"></script>
         <script src="js/ui.js"></script>
         <script src="js/report.js"></script>

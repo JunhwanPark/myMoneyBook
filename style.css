@@ -887,7 +887,6 @@ html.dark-mode .assistant-input-row input {
     display: flex;
     width: max-content;
     gap: 36px;
-    animation: spendingTickerScroll 36s linear infinite;
     color: #374151;
     font-size: 10px;
     font-weight: 700;
@@ -900,7 +899,6 @@ html.dark-mode .assistant-input-row input {
 .spending-ticker[data-context='account'] .spending-ticker-track {
     width: 100%;
     gap: 0;
-    animation: none;
     color: color-mix(in srgb, var(--theme-color) 82%, #374151);
 }
 
@@ -936,23 +934,9 @@ html.dark-mode .assistant-input-row input {
     animation-play-state: paused;
 }
 
-@keyframes spendingTickerScroll {
-    from {
-        transform: translateX(0);
-    }
-    to {
-        transform: translateX(calc(-50% - 18px));
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .spending-ticker-window {
         overflow-x: auto;
-    }
-
-    .spending-ticker-track {
-        animation: none;
-        transform: none;
     }
 
     #spending-ticker-copy {

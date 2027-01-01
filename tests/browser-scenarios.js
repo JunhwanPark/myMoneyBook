@@ -361,6 +361,83 @@
         },
 
         async 화면() {
+            // ---------- 전광판 ----------
+            const has = (insights, part) => [...insights.pinned, ...insights.items].some((text) => text.includes(part));
+            const show = (insights) => [...insights.pinned, ...insights.items].join(' | ');
+            const entry = (Date, Amount, name, Type = 'expense', pay = '현금') => ({
+                ID: Date + name, Date, Type, Category: 'a', Amount, Memo: memo(name, pay),
+            });
+            const savedLedger = globalData;
+            currentCountry = 'KR';
+            globalData = [
+                entry('2026-10-12', 50000, '관리비'),
+                entry('2026-11-03', 40000, '장보기'),
+                entry('2026-11-13', 52000, '관리비'),
+                entry('2026-11-20', 30000, TRICKY),
+                entry('2026-12-02', 10000, TRICKY),
+                entry('2026-12-10', 15000, '외식', 'expense', '카드'),
+                entry('2026-12-01', 100000, '월급', 'income'),
+                entry('2026-12-20', 99999, '미래 지출'),
+            ];
+            const ledger = getLedgerTickerInsights(new Date(2026, 11, 10));
+            check('전광판: 같은 기간끼리 지출을 비교한다', ledger.trend === 'less' && has(ledger, '이번 달 지출 25,000원') && has(ledger, '15,000원</span> 덜 썼어요'), show(ledger));
+            check('전광판: 매달 나가는 지출을 미리 알린다', has(ledger, '관리비 52,000원(12/13쯤)') && !has(ledger, '미래 지출'), show(ledger));
+            check('전광판: 월말 예상에 지난달 남은 기간을 쓴다', has(ledger, '약 107,000원') && has(ledger, '하루 4,619원까지'), show(ledger));
+            check('전광판: 수입에서 남은 금액을 보여준다', has(ledger, '75,000원(75%)'), show(ledger));
+            globalData = [entry('2026-12-10', 15000, '외식')];
+            check('전광판: 비교할 지난달 지출이 없으면 경고색을 쓰지 않는다', getLedgerTickerInsights(new Date(2026, 11, 10)).trend === 'same');
+            globalData = [];
+            check('전광판: 내역이 없어도 안내가 나온다', show(getLedgerTickerInsights()).includes('아직 지출이 없어요'));
+            globalData = savedLedger;
+
+            const savedAssets = [globalDeposits, globalDividends];
+            const deposit = (은행, 명의자, 원금, 이율, 만기일, 상태 = '') => ({ 은행, 명의자, 원금, 이율, 만기일, 상태, 종류: '예금', 세전이자: 1000, 세후이자: 846 });
+            globalDeposits = [
+                deposit('가은행', '나', 90000000, 2, '2026-12-20'),
+                deposit('가은행', '나', 30000000, 4, '2027-05-01'),
+                deposit('나은행', '너', 1000000, 3, '2026-12-01'),
+                deposit('나은행', '너', 1000000, 9, '2026-12-25', '중도해지'),
+            ];
+            globalDividends = [
+                { Date: '2025-11-01', Stock: '주식', Owner: '나', Gross: 1000, Net: 800 },
+                { Date: '2026-11-01', Stock: '주식', Owner: '나', Gross: 2000, Net: 1600 },
+            ];
+            const assets = getAssetsTickerInsights(new Date(2026, 11, 10));
+            check('전광판: 지난 만기와 다음 만기를 먼저 알린다', assets.pinned[0].includes('1건') && assets.pinned[1].includes('10일 남음'), show(assets));
+            check('전광판: 만기 수령액과 평균 이율을 계산한다', has(assets, '90,000,846원') && has(assets, '연 2.50%'), show(assets));
+            check('전광판: 예금자보호 한도를 넘으면 알린다', has(assets, '120,000,000원으로 예금자보호'), show(assets));
+            check('전광판: 배당을 작년 같은 기간과 비교한다', has(assets, '800원 많아요'), show(assets));
+            [globalDeposits, globalDividends] = savedAssets;
+
+            const savedLife = [window.lifeTypes, window.lifeRecords];
+            window.lifeTypes = [
+                { ID: 'w', Name: '몸무게', Kind: 'measurement', Unit: 'kg', Active: true },
+                { ID: 'g', Name: '골프', Kind: 'counter', Unit: '회', Active: true },
+            ];
+            const life = (TypeID, Date, Value, Person = '나') => ({ ID: TypeID + Date, TypeID, Date, Value, Person });
+            window.lifeRecords = [
+                life('w', '2026-08-01', 72), life('w', '2026-11-05', 70.5), life('w', '2026-12-09', 70),
+                life('g', '2026-11-01', 10), life('g', '2026-11-10', -2), life('g', '2026-11-20', -2), life('g', '2026-12-08', -2),
+            ];
+            const lifeInsights = getLifeTickerInsights(new Date(2026, 11, 10));
+            check('전광판: 몸무게의 최근·한 달·전체 변화를 보여준다', has(lifeInsights, '70kg (−0.5kg)') && has(lifeInsights, '35일 전보다 −0.5kg') && has(lifeInsights, '−2kg'), show(lifeInsights));
+            check('전광판: 이용권 잔여와 마지막 사용을 보여준다', has(lifeInsights, '잔여 4회') && has(lifeInsights, '2일 전') && has(lifeInsights, '약 4주 뒤'), show(lifeInsights));
+            [window.lifeTypes, window.lifeRecords] = savedLife;
+
+            globalData = Array.from({ length: 5 }, (_, index) => entry(tickerDateKey(new Date()), 1000 + index, TRICKY));
+            switchTab('daily', '내역', el('nav-btn-main'));
+            updateSpendingTicker();
+            const ticking = tickerAnimation;
+            const first = el('spending-ticker-message').textContent;
+            const second = el('spending-ticker-copy').textContent;
+            updateSpendingTicker();
+            check('전광판: 내용이 같으면 흐르던 위치를 유지한다', ticking && ticking === tickerAnimation);
+            tickerAnimation.finish();
+            await wait(100);
+            check('전광판: 한 바퀴 돌면 다음 내용으로 넘어간다', first !== second && el('spending-ticker-message').textContent === second, first);
+            check('전광판: 특수문자가 든 항목명을 글자 그대로 보여준다', tickerMessages.some((text) => text.includes('&lt;b&gt;')));
+            globalData = savedLedger;
+
             switchTab('monthly', '달력', el('nav-btn-sub'));
             await wait(400);
             check('달력이 표시된다', document.querySelectorAll('.fc-daygrid-day').length >= 28);
