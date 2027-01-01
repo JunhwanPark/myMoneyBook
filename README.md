@@ -17,7 +17,7 @@ Google 스프레드시트에 데이터를 저장하고 GitHub Pages에서 실행
 2. 웹앱이 Google Apps Script 웹 앱에 요청을 보냅니다.
 3. Apps Script가 연결된 Google 스프레드시트에서 데이터를 읽고 씁니다.
 
-허용할 계정은 [`js/config.js`](js/config.js)와 [`backend/Code.js`](backend/Code.js)의 `ALLOWED_EMAILS`에 동일하게 설정합니다. 앱을 포크해 사용하는 경우 OAuth 클라이언트 ID와 Apps Script URL도 본인의 값으로 바꿔야 합니다.
+접속을 허용할 계정은 코드가 아니라 Apps Script의 스크립트 속성 `ALLOWED_EMAILS`에 설정하며, 허용 여부는 서버가 확인합니다. 앱을 포크해 사용하는 경우 OAuth 클라이언트 ID와 Apps Script URL도 본인의 값으로 바꿔야 합니다.
 
 ## 내 저장소에서 설정하기
 
@@ -27,15 +27,16 @@ Google 스프레드시트에 데이터를 저장하고 GitHub Pages에서 실행
 2. Google Cloud Console에서 웹 애플리케이션 OAuth 클라이언트를 만듭니다.
 3. 승인된 JavaScript 원본에 GitHub Pages 주소를 등록합니다. 예: `https://사용자명.github.io`
 4. OAuth 클라이언트 ID를 [`index.html`](index.html)의 `data-client_id`에 입력합니다.
-5. 사용할 이메일 주소를 `ALLOWED_EMAILS`에 입력합니다. 프론트엔드와 Apps Script 양쪽의 목록을 일치시킵니다.
+5. 같은 클라이언트 ID를 [`backend/Code.js`](backend/Code.js)의 `GOOGLE_OAUTH_CLIENT_ID`에도 입력합니다.
 
 ### 2. 스프레드시트와 Apps Script 설정
 
 1. Google 스프레드시트를 만들고 아래 표의 이름으로 시트 탭을 추가합니다. 첫 줄에는 각 시트의 헤더를 입력합니다.
 2. 스프레드시트에서 **확장 프로그램 → Apps Script**를 엽니다.
 3. [`backend/Code.js`](backend/Code.js)의 내용을 Apps Script 프로젝트에 추가합니다.
-4. Apps Script를 웹 앱으로 배포합니다. 실행 사용자는 본인, 액세스 권한은 `모든 사용자`로 설정합니다.
-5. 웹 앱 URL을 [`js/config.js`](js/config.js)의 `GAS_URL`에 입력합니다.
+4. Apps Script의 **프로젝트 설정 → 스크립트 속성**에 `ALLOWED_EMAILS`를 추가하고, 허용할 이메일을 쉼표로 구분해 입력합니다. 이 값이 없으면 아무도 접속할 수 없습니다.
+5. Apps Script를 웹 앱으로 배포합니다. 실행 사용자는 본인, 액세스 권한은 `모든 사용자`로 설정합니다.
+6. 웹 앱 URL을 [`js/config.js`](js/config.js)의 `GAS_URL`에 입력합니다.
 
 | 시트 이름 | 첫 줄 헤더 |
 | --- | --- |

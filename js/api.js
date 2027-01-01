@@ -115,28 +115,74 @@ window.setSyncStatus = (status) => {
     badge.title = state.title;
 };
 
-window.handleCredentialResponse = (response) => {
-    const payload = jwt_decode(response.credential);
-    const isAllowed = ALLOWED_EMAILS.includes(payload.email);
-    const isRenewal = Boolean(currentUserEmail);
+// 이 기기에서 서버 승인을 받은 계정입니다. 저장된 가계부를 다른 계정에 보여주지 않기 위해 사용합니다.
+const APPROVED_EMAIL_KEY = 'myMoneyBookApprovedEmail';
 
-    if (!isAllowed) {
-        document
-            .getElementById(isRenewal ? 'reauth-error' : 'login-error')
-            .classList.remove('hidden');
-        return;
+const isUnauthorizedResult = (result) =>
+    String(result?.message || '').startsWith('Unauthorized Access');
+
+// 허용 목록은 서버에만 있으므로, 이 기기에서 처음 쓰는 계정은 서버에 확인합니다.
+async function verifyAccountOnServer(token) {
+    let result;
+    try {
+        const response = await fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'verify', token }),
+        });
+        result = await response.json();
+    } catch (error) {
+        throw new Error('서버에 연결하지 못했습니다. 잠시 후 다시 로그인해 주세요.');
     }
+    if (isUnauthorizedResult(result)) throw new Error('등록되지 않은 계정입니다.');
+    if (result.status !== 'success') {
+        throw new Error(result.message || '계정을 확인하지 못했습니다. 다시 로그인해 주세요.');
+    }
+}
 
-    currentUserEmail = payload.email;
-    window.googleAuthToken = response.credential; // 👈 신규: 로그인 시 발급받은 마패를 저장!
+function setGoogleToken(credential, payload) {
+    window.googleAuthToken = credential;
     // 기기 시계가 틀려도 동작하도록 만료 시각은 받은 시점부터의 유효 기간으로 계산합니다.
     window.googleAuthTokenExpiresAt = Date.now() + (payload.exp - payload.iat) * 1000;
+}
 
-    if (isRenewal) {
+window.handleCredentialResponse = async (response) => {
+    const payload = jwt_decode(response.credential);
+    const email = String(payload.email || '').toLowerCase();
+
+    if (currentUserEmail) {
+        // 로그인 갱신은 이미 승인된 현재 계정으로만 할 수 있습니다.
+        if (email !== currentUserEmail) {
+            document.getElementById('reauth-error').classList.remove('hidden');
+            return;
+        }
+        setGoogleToken(response.credential, payload);
         finishGoogleReauth();
         return;
     }
 
+    const loginError = document.getElementById('login-error');
+    loginError.classList.add('hidden');
+    if (localStorage.getItem(APPROVED_EMAIL_KEY) !== email) {
+        showLoader();
+        try {
+            await verifyAccountOnServer(response.credential);
+        } catch (error) {
+            loginError.textContent = error.message;
+            loginError.classList.remove('hidden');
+            return;
+        } finally {
+            hideLoader();
+        }
+        if (currentUserEmail) return; // 확인하는 동안 다른 로그인 응답이 먼저 처리된 경우
+        try {
+            localStorage.setItem(APPROVED_EMAIL_KEY, email);
+        } catch (error) {
+            console.warn('승인된 계정을 기기에 저장하지 못했습니다.', error);
+        }
+    }
+
+    currentUserEmail = email;
+    setGoogleToken(response.credential, payload);
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('main-app').classList.remove('hidden');
     loadDailyRecords();
@@ -217,7 +263,7 @@ window.postToGas = async (payload) => {
     };
     const isUnauthorized = (text) => {
         try {
-            return String(JSON.parse(text).message || '').startsWith('Unauthorized Access');
+            return isUnauthorizedResult(JSON.parse(text));
         } catch (error) {
             return false;
         }
@@ -227,6 +273,8 @@ window.postToGas = async (payload) => {
     if (isUnauthorized(result.text)) {
         window.googleAuthTokenExpiresAt = 0;
         result = await send();
+        // 새 토큰도 거부되면 허용이 취소된 계정일 수 있으므로 다음 로그인 때 서버에 다시 확인합니다.
+        if (isUnauthorized(result.text)) localStorage.removeItem(APPROVED_EMAIL_KEY);
     }
     const { response, text } = result;
     return {

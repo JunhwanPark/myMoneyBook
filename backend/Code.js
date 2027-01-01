@@ -1,17 +1,26 @@
-// 허용된 이메일 목록 (프론트엔드와 동일하게 설정)
-const ALLOWED_EMAILS = ['semoking@gmail.com', 'minxuan85@gmail.com'];
 const GOOGLE_OAUTH_CLIENT_ID = '423926198751-jor3vh0h0rn1d4l8jg2astfp253ktfqu.apps.googleusercontent.com';
+
+// 접속을 허용할 이메일은 공개 코드 대신 스크립트 속성 ALLOWED_EMAILS에 쉼표로 구분해 저장합니다.
+function getAllowedEmails() {
+    const emails = String(PropertiesService.getScriptProperties().getProperty('ALLOWED_EMAILS') || '')
+        .toLowerCase()
+        .split(/[\s,;]+/)
+        .filter(Boolean);
+    if (!emails.length) throw new Error('스크립트 속성 ALLOWED_EMAILS를 설정해 주세요.');
+    return emails;
+}
 
 // Google에서 ID 토큰을 검증한 뒤, 허용 계정의 이메일만 반환합니다.
 function verifyGoogleToken(token) {
     if (typeof token !== 'string' || !token || token.length > 10000) return false;
 
+    const allowedEmails = getAllowedEmails();
     const cache = CacheService.getScriptCache();
     const cacheKey = `google_id_${Utilities.base64EncodeWebSafe(
         Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token)
     ).replace(/=+$/, '')}`;
     const cachedEmail = cache.get(cacheKey);
-    if (cachedEmail) return cachedEmail;
+    if (cachedEmail) return allowedEmails.includes(cachedEmail) ? cachedEmail : false;
 
     try {
         const response = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo', {
@@ -35,7 +44,7 @@ function verifyGoogleToken(token) {
             !Number.isFinite(expiresAt) || expiresAt <= now ||
             !Number.isFinite(issuedAt) || issuedAt > now + 300 ||
             !isVerifiedEmail ||
-            !ALLOWED_EMAILS.includes(email)
+            !allowedEmails.includes(email)
         ) return false;
 
         cache.put(cacheKey, email, Math.min(3600, expiresAt - now));
@@ -479,6 +488,12 @@ function doPost(e) {
         }
 
         const action = payload.action || 'create';
+        // 로그인 화면에서 허용된 계정인지 확인할 때 사용합니다. 시트는 읽지 않습니다.
+        if (action === 'verify') {
+            return ContentService.createTextOutput(
+                JSON.stringify({ status: 'success' })
+            ).setMimeType(ContentService.MimeType.JSON);
+        }
         const country = payload.country || 'KR';
         const ss = SpreadsheetApp.getActiveSpreadsheet();
 

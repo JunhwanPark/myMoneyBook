@@ -1,5 +1,4 @@
-// 허용된 구글 계정 및 백엔드 주소
-const ALLOWED_EMAILS = ['semoking@gmail.com', 'minxuan85@gmail.com'];
+// 백엔드 주소 (접속을 허용할 계정은 Apps Script의 스크립트 속성에서 관리합니다)
 const GAS_URL =
     'https://script.google.com/macros/s/AKfycbxbFpQb3KzV2ObfUB22N0BmyVpy8EuxXF3G8BwfT-y5XRDkKZ7Gb0d3LOIE33kkthGhJA/exec';
 
