@@ -1,5 +1,6 @@
 // js/api.js 최상단
 window.googleAuthToken = null; // 👈 신규: 토큰 저장용 변수
+window.googleAuthTokenExpiresAt = 0;
 window.countryDataVersions = window.countryDataVersions || { KR: 0, CN: 0 };
 window.lifeDataVersion = window.lifeDataVersion || 0;
 window.markLifeDataChanged = () => {
@@ -116,16 +117,124 @@ window.setSyncStatus = (status) => {
 
 window.handleCredentialResponse = (response) => {
     const payload = jwt_decode(response.credential);
-    if (ALLOWED_EMAILS.includes(payload.email)) {
-        currentUserEmail = payload.email;
-        window.googleAuthToken = response.credential; // 👈 신규: 로그인 시 발급받은 마패를 저장!
+    const isAllowed = ALLOWED_EMAILS.includes(payload.email);
+    const isRenewal = Boolean(currentUserEmail);
 
-        document.getElementById('login-screen').classList.add('hidden');
-        document.getElementById('main-app').classList.remove('hidden');
-        loadDailyRecords();
-    } else {
-        document.getElementById('login-error').classList.remove('hidden');
+    if (!isAllowed) {
+        document
+            .getElementById(isRenewal ? 'reauth-error' : 'login-error')
+            .classList.remove('hidden');
+        return;
     }
+
+    currentUserEmail = payload.email;
+    window.googleAuthToken = response.credential; // 👈 신규: 로그인 시 발급받은 마패를 저장!
+    // 기기 시계가 틀려도 동작하도록 만료 시각은 받은 시점부터의 유효 기간으로 계산합니다.
+    window.googleAuthTokenExpiresAt = Date.now() + (payload.exp - payload.iat) * 1000;
+
+    if (isRenewal) {
+        finishGoogleReauth();
+        return;
+    }
+
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('main-app').classList.remove('hidden');
+    loadDailyRecords();
+};
+
+// ==========================================
+// 로그인 갱신: Google ID 토큰은 약 1시간 뒤 만료되므로 요청 전에 확인합니다.
+// ==========================================
+const TOKEN_EXPIRY_MARGIN_MS = 2 * 60 * 1000;
+let pendingReauth = null;
+
+function finishGoogleReauth(error = null) {
+    if (!pendingReauth) return;
+    const { resolve, reject } = pendingReauth;
+    pendingReauth = null;
+    document.getElementById('reauth-modal').classList.add('hidden');
+    if (error) reject(error);
+    else resolve();
+}
+
+window.cancelGoogleReauth = () => {
+    window.google?.accounts?.id?.cancel();
+    finishGoogleReauth(new Error('로그인이 갱신되지 않았습니다.'));
+};
+
+// 토큰이 유효하면 바로 끝나고, 만료됐으면 다시 로그인할 때까지 기다립니다.
+window.ensureGoogleToken = () => {
+    if (
+        window.googleAuthToken &&
+        Date.now() < window.googleAuthTokenExpiresAt - TOKEN_EXPIRY_MARGIN_MS
+    ) {
+        return Promise.resolve();
+    }
+    if (pendingReauth) return pendingReauth.promise;
+
+    const googleId = window.google?.accounts?.id;
+    if (!googleId) {
+        return Promise.reject(new Error('Google 로그인을 불러오지 못했습니다. 연결을 확인해 주세요.'));
+    }
+
+    pendingReauth = {};
+    pendingReauth.promise = new Promise((resolve, reject) => {
+        pendingReauth.resolve = resolve;
+        pendingReauth.reject = reject;
+    });
+    const { promise } = pendingReauth;
+
+    document.getElementById('reauth-error').classList.add('hidden');
+    document.getElementById('reauth-modal').classList.remove('hidden');
+    const buttonContainer = document.getElementById('reauth-google-button');
+    buttonContainer.innerHTML = '';
+    googleId.renderButton(buttonContainer, { type: 'standard', theme: 'outline', size: 'large' });
+    googleId.prompt(); // 자동 로그인이 가능하면 버튼을 누르지 않아도 갱신됩니다.
+    return promise;
+};
+
+// 입력창을 닫기 전에 호출해, 로그인을 갱신하지 못하면 입력 내용을 그대로 남깁니다.
+window.confirmGoogleSession = async () => {
+    try {
+        await window.ensureGoogleToken();
+        return true;
+    } catch (error) {
+        window.showToast(`${error.message} 변경 내용은 아직 저장되지 않았습니다.`);
+        return false;
+    }
+};
+
+// Apps Script 요청 공통 함수: 서버가 토큰을 거부하면 다시 로그인한 뒤 한 번만 재시도합니다.
+// 토큰 검증은 시트를 바꾸기 전에 이루어지므로 재시도해도 중복 저장되지 않습니다.
+window.postToGas = async (payload) => {
+    const send = async () => {
+        await window.ensureGoogleToken();
+        const response = await fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({ ...payload, token: window.googleAuthToken }),
+        });
+        return { response, text: await response.text() };
+    };
+    const isUnauthorized = (text) => {
+        try {
+            return String(JSON.parse(text).message || '').startsWith('Unauthorized Access');
+        } catch (error) {
+            return false;
+        }
+    };
+
+    let result = await send();
+    if (isUnauthorized(result.text)) {
+        window.googleAuthTokenExpiresAt = 0;
+        result = await send();
+    }
+    const { response, text } = result;
+    return {
+        ok: response.ok,
+        status: response.status,
+        text: async () => text,
+        json: async () => JSON.parse(text),
+    };
 };
 
 // 👇 이전 국가 상태를 기억하기 위한 변수 추가
@@ -260,14 +369,7 @@ window.loadDailyRecords = async (isSilent = false) => {
     try {
         fetchExchangeRate().catch((e) => console.log('환율 로드 무시됨', e));
 
-        const res = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({
-                action: 'sync',
-                country: 'ALL',
-                token: window.googleAuthToken,
-            }),
-        });
+        const res = await window.postToGas({ action: 'sync', country: 'ALL' });
 
         if (!res.ok) {
             throw new Error(`HTTP ${res.status}`);
@@ -450,6 +552,11 @@ window.saveRecord = async (e) => {
         }
     }
 
+    if (!(await window.confirmGoogleSession())) {
+        restoreButton();
+        return;
+    }
+
     window.setSyncStatus('syncing');
 
     const memo = `${itemName}\nPAY:${paymentMethod}\nDISC:${discountVal}\n${memoDetail}`;
@@ -460,7 +567,6 @@ window.saveRecord = async (e) => {
 
     const payload = {
         action: action,
-        token: window.googleAuthToken,
         id: recordId,
         country: currentCountry,
         date,
@@ -498,6 +604,8 @@ window.saveRecord = async (e) => {
             globalData.push(optimisticData);
         }
     }
+    // 저장 중 국가를 바꿨다가 돌아와도 방금 입력한 내역이 보이도록 원본 목록에도 반영합니다.
+    window.allCountryData[saveCountry] = [...globalData];
 
     // 변경된 데이터를 바탕으로 화면 즉시 렌더링
     if (typeof renderDailyList === 'function') renderDailyList(globalData);
@@ -518,10 +626,7 @@ window.saveRecord = async (e) => {
 
     // 🛡️ 3단계: 안전한 백그라운드 동기화 (try...catch...finally 구조 적용)
     try {
-        const response = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify(payload),
-        });
+        const response = await window.postToGas(payload);
 
         const responseText = await response.text();
         console.log('[Save] HTTP status:', response.status);
@@ -545,12 +650,18 @@ window.saveRecord = async (e) => {
         if (action === 'create') {
             optimisticData.ID = data.id;
         }
-        window.updateCachedCountryData(saveCountry, globalData);
+        // 저장 중에 시작된 이전 동기화 응답이 이 내역을 덮지 않게 합니다.
+        window.markCountryDataChanged(saveCountry);
+        // globalData는 현재 보는 국가의 목록이므로, 국가를 바꿨다면 저장한 국가의 목록을 사용합니다.
+        const savedCountryRecords =
+            currentCountry === saveCountry ? globalData : window.allCountryData[saveCountry];
+        window.updateCachedCountryData(saveCountry, savedCountryRecords);
         window.setSyncStatus('synced');
         window.showToast('저장이 완료되었습니다', 'success');
     } catch (e) {
         console.error('Data sync failed:', e);
         window.markCountryDataChanged(saveCountry);
+        window.allCountryData[saveCountry] = [...originalGlobalData];
 
         // 국가가 바뀌지 않은 경우에만 원본 데이터 복구
         if (currentCountry === saveCountry) {
@@ -594,6 +705,7 @@ window.saveRecord = async (e) => {
 
 window.deleteRecord = async () => {
     if (!confirm('정말 삭제하시겠습니까?')) return;
+    if (!(await window.confirmGoogleSession())) return;
     window.setSyncStatus('syncing');
 
     const recordId = document.getElementById('input-id').value;
@@ -606,6 +718,7 @@ window.deleteRecord = async () => {
 
     // 🚀 2. 즉시 화면에서 데이터 삭제 및 새로고침 (로딩 바 없음)
     globalData = globalData.filter((d) => d.ID !== recordId);
+    window.allCountryData[deleteCountry] = [...globalData];
 
     if (typeof renderDailyList === 'function') renderDailyList(globalData);
     if (typeof calendar !== 'undefined' && calendar) renderCalendarEvents();
@@ -616,14 +729,10 @@ window.deleteRecord = async () => {
 
     // 🚀 3. 백그라운드 삭제 요청
     try {
-        const response = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({
-                action: 'delete',
-                token: window.googleAuthToken, // 👈 💡 신분증(마패) 추가!
-                id: recordId,
-                country: deleteCountry,
-            }),
+        const response = await window.postToGas({
+            action: 'delete',
+            id: recordId,
+            country: deleteCountry,
         });
         const data = await response.json();
 
@@ -641,6 +750,7 @@ window.deleteRecord = async () => {
     } catch (e) {
         console.error('Record deletion failed:', e);
         window.markCountryDataChanged(deleteCountry);
+        window.allCountryData[deleteCountry] = [...originalGlobalData];
 
         if (currentCountry === deleteCountry) {
             globalData = originalGlobalData;
@@ -670,14 +780,10 @@ window.addCard = async () => {
     showLoader();
     try {
         // 👇 현재 국가 코드(KR 또는 CN)를 붙여서 Type을 생성합니다.
-        await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({
-                action: 'add_category',
-                token: window.googleAuthToken,
-                catType: `card_${currentCountry}`,
-                catLabel: `${label}|${day}`,
-            }),
+        await sendCategoryAction({
+            action: 'add_category',
+            catType: `card_${currentCountry}`,
+            catLabel: `${label}|${day}`,
         });
 
         await loadDailyRecords();
@@ -693,14 +799,7 @@ window.deleteCard = async (catValue) => {
     if (!confirm('카드를 삭제하시겠습니까? (기존 내역 유지)')) return;
     window.setSyncStatus('syncing');
     try {
-        const res = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({
-                action: 'delete_category',
-                token: window.googleAuthToken,
-                catValue,
-            }),
-        });
+        const res = await window.postToGas({ action: 'delete_category', catValue });
         if ((await res.json()).status === 'success') {
             await loadDailyRecords();
             openCardModal();
@@ -719,14 +818,10 @@ window.addCategory = async () => {
     if (!label) return window.showToast('카테고리 이름을 입력해주세요.');
     window.setSyncStatus('syncing');
     try {
-        const res = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({
-                action: 'add_category',
-                token: window.googleAuthToken,
-                catType: type,
-                catLabel: label,
-            }),
+        const res = await window.postToGas({
+            action: 'add_category',
+            catType: type,
+            catLabel: label,
         });
         if ((await res.json()).status === 'success') {
             document.getElementById('new-cat-label').value = '';
@@ -745,14 +840,7 @@ window.deleteCategory = async (catValue) => {
     if (!confirm('카테고리를 삭제하시겠습니까?')) return;
     window.setSyncStatus('syncing');
     try {
-        const res = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({
-                action: 'delete_category',
-                token: window.googleAuthToken,
-                catValue,
-            }),
-        });
+        const res = await window.postToGas({ action: 'delete_category', catValue });
         if ((await res.json()).status === 'success') {
             await loadDailyRecords();
             openCategoryModal();
@@ -769,10 +857,7 @@ window.deleteCategory = async (catValue) => {
 // 💡 카테고리 & 카드 수정(Edit) 로직
 // ==========================================
 async function sendCategoryAction(payload) {
-    const response = await fetch(GAS_URL, {
-        method: 'POST',
-        body: JSON.stringify({ ...payload, token: window.googleAuthToken }),
-    });
+    const response = await window.postToGas(payload);
     const result = await response.json();
     if (!response.ok || result.status !== 'success') {
         throw new Error(result.message || '카테고리 저장에 실패했습니다.');
@@ -788,15 +873,19 @@ window.submitEditCategory = async (oldValue) => {
     window.setSyncStatus('syncing');
     showLoader();
     try {
-        // 새 항목 저장에 실패해도 기존 항목을 잃지 않도록 추가 후 기존 항목을 지웁니다.
-        await sendCategoryAction({ action: 'add_category', catType: type, catLabel: label });
-        await sendCategoryAction({ action: 'delete_category', catValue: oldValue });
+        // 과거 내역과의 연결이 유지되도록 ID는 그대로 두고 이름과 종류만 바꿉니다.
+        await sendCategoryAction({
+            action: 'update_category',
+            catValue: oldValue,
+            catType: type,
+            catLabel: label,
+        });
 
         await loadDailyRecords();
         openCategoryModal(); // 화면을 초기화하고 수정된 리스트를 다시 보여줌
     } catch (e) {
         window.setSyncStatus('error');
-        window.showToast('수정 중 에러가 발생했습니다.');
+        window.showToast(e.message || '수정 중 에러가 발생했습니다.');
         hideLoader();
     }
 };
@@ -809,18 +898,20 @@ window.submitEditCard = async (oldValue) => {
     window.setSyncStatus('syncing');
     showLoader();
     try {
+        // 서버가 과거 내역의 카드 이름도 함께 바꿉니다.
         await sendCategoryAction({
-            action: 'add_category',
+            action: 'update_category',
+            catValue: oldValue,
             catType: `card_${currentCountry}`,
             catLabel: `${label}|${day}`,
         });
-        await sendCategoryAction({ action: 'delete_category', catValue: oldValue });
+        window.markCountryDataChanged(currentCountry);
 
         await loadDailyRecords();
         openCardModal();
     } catch (e) {
         window.setSyncStatus('error');
-        window.showToast('수정 중 에러가 발생했습니다.');
+        window.showToast(e.message || '수정 중 에러가 발생했습니다.');
         hideLoader();
     }
 };

@@ -1622,6 +1622,26 @@
         </div>
 
         <div
+            id="reauth-modal"
+            class="hidden fixed inset-0 bg-black/50 z-[200] flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reauth-title"
+        >
+            <div class="bg-white w-full max-w-xs rounded-2xl p-6 flex flex-col items-center text-center">
+                <h3 id="reauth-title" class="text-lg font-bold">로그인 갱신</h3>
+                <p class="text-xs text-gray-500 mt-2 mb-4">
+                    로그인 시간이 만료되었습니다. 자동으로 진행되지 않으면 아래 버튼을 눌러 주세요.
+                </p>
+                <div id="reauth-google-button"></div>
+                <p id="reauth-error" class="text-red-500 text-xs mt-3 hidden">등록되지 않은 계정입니다.</p>
+                <button type="button" onclick="cancelGoogleReauth()" class="mt-4 text-xs font-bold text-gray-500 px-4 py-2">
+                    취소
+                </button>
+            </div>
+        </div>
+
+        <div
             id="save-success-toast"
             role="status"
             aria-live="polite"

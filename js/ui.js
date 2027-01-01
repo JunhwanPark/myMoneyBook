@@ -607,6 +607,7 @@ document.addEventListener('DOMContentLoaded', window.initCountryByTimezone);
         'combined-owner-detail-modal',
         'monthly-family-report',
         'local-assistant-panel',
+        'reauth-modal',
     ];
 
     const observer = new MutationObserver((mutations) => {
@@ -644,7 +645,8 @@ document.addEventListener('DOMContentLoaded', window.initCountryByTimezone);
         if (window.isProgrammaticBack) return;
         if (window.modalStack.length > 0) {
             const topModalId = window.modalStack.pop();
-            if (topModalId === 'add-modal' && typeof closeAddModal === 'function') closeAddModal();
+            if (topModalId === 'reauth-modal') window.cancelGoogleReauth();
+            else if (topModalId === 'add-modal' && typeof closeAddModal === 'function') closeAddModal();
             else if (topModalId === 'card-modal' && typeof closeCardModal === 'function')
                 closeCardModal();
             else if (topModalId === 'category-modal' && typeof closeCategoryModal === 'function')

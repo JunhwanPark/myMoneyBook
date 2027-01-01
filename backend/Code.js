@@ -238,6 +238,90 @@ function handleLifeRecordAction(ss, action, payload) {
     throw new Error('지원하지 않는 생활기록 요청입니다.');
 }
 
+const CATEGORY_TYPES = [
+    'income', 'expense', 'card', 'card_KR', 'card_CN',
+    'asset_bank', 'asset_broker', 'asset_owner', 'asset_type', 'asset_tax',
+];
+
+function readCategoryInput(payload) {
+    const catType = String(payload.catType || '').trim();
+    const catLabel = String(payload.catLabel || '').trim();
+    if (!CATEGORY_TYPES.includes(catType) || !catLabel || catLabel.length > 100) {
+        throw new Error('카테고리 정보를 확인해 주세요.');
+    }
+    return { catType, catLabel };
+}
+
+// 거래 메모의 결제수단 줄(PAY:카드명)만 새 카드 이름으로 바꿉니다.
+function renameCardInMemo(memo, oldName, newName) {
+    return String(memo)
+        .split('\n')
+        .map((line, index) => {
+            if (index === 0 || !line.startsWith('PAY:')) return line;
+            const parts = line.substring(4).split('|');
+            if (parts[0] !== oldName) return line;
+            parts[0] = newName;
+            return 'PAY:' + parts.join('|');
+        })
+        .join('\n');
+}
+
+function renameCardInLedger(ss, country, oldName, newName) {
+    const sheet = ss.getSheetByName('Data_' + country);
+    if (!sheet || sheet.getLastRow() < 2) return;
+
+    const memoColumn = 7;
+    const memos = sheet.getRange(2, memoColumn, sheet.getLastRow() - 1, 1).getValues();
+    let run = [];
+    // 바뀐 행만 연속 구간으로 묶어 저장해 다른 행은 건드리지 않습니다.
+    const writeRun = (endIndex) => {
+        if (run.length) sheet.getRange(endIndex - run.length + 2, memoColumn, run.length, 1).setValues(run);
+        run = [];
+    };
+    memos.forEach(([memo], index) => {
+        const renamed = renameCardInMemo(memo, oldName, newName);
+        if (renamed !== String(memo)) run.push([renamed]);
+        else writeRun(index);
+    });
+    writeRun(memos.length);
+}
+
+// 거래가 참조하는 Value(ID)는 유지하고 종류와 이름만 수정합니다.
+function updateCategory(ss, payload) {
+    const sheet = ss.getSheetByName('Category');
+    const { catType, catLabel } = readCategoryInput(payload);
+    const rowIndex = findSheetRowByValue(sheet, 2, payload.catValue);
+    if (rowIndex < 2) throw new Error('수정할 항목을 찾을 수 없습니다.');
+
+    const [oldType, , oldLabel] = sheet.getRange(rowIndex, 1, 1, 3).getValues()[0];
+    const isCard = (type) => String(type).startsWith('card');
+    if (isCard(oldType) !== isCard(catType)) throw new Error('카드와 카테고리는 서로 바꿀 수 없습니다.');
+
+    if (isCard(catType)) {
+        const cardCountry = (type) => (type === 'card_CN' ? 'CN' : 'KR');
+        const country = cardCountry(catType);
+        if (cardCountry(oldType) !== country) throw new Error('카드의 국가는 바꿀 수 없습니다.');
+
+        const oldName = String(oldLabel).split('|')[0];
+        const newName = catLabel.split('|')[0];
+        if (oldName !== newName) {
+            const duplicate = sheet.getDataRange().getValues().slice(1).some(
+                ([type, value, label]) =>
+                    String(value) !== String(payload.catValue) &&
+                    isCard(type) &&
+                    cardCountry(type) === country &&
+                    String(label).split('|')[0] === newName
+            );
+            if (duplicate) throw new Error('이미 같은 이름의 카드가 있습니다.');
+            // 중간에 실패해도 다시 시도할 수 있도록 카드 이름은 마지막에 바꿉니다.
+            renameCardInLedger(ss, country, oldName, newName);
+        }
+    }
+
+    sheet.getRange(rowIndex, 1).setValue(catType);
+    sheet.getRange(rowIndex, 3).setValue(catLabel);
+}
+
 function readCountryLedgerData(ss, country) {
     const dataSheet = ss.getSheetByName('Data_' + country);
     if (!dataSheet) return [];
@@ -383,6 +467,7 @@ function doGet(e) {
 }
 
 function doPost(e) {
+    let writeLock = null;
     try {
         const payload = JSON.parse(e.postData.contents);
 
@@ -396,6 +481,15 @@ function doPost(e) {
         const action = payload.action || 'create';
         const country = payload.country || 'KR';
         const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+        // 행을 찾은 뒤 쓰는 사이에 다른 요청이 행을 옮기지 못하도록 쓰기 요청은 한 번에 하나씩 처리합니다.
+        if (action !== 'sync') {
+            const lock = LockService.getScriptLock();
+            if (!lock.tryLock(20000)) {
+                throw new Error('다른 저장 작업이 진행 중입니다. 잠시 후 다시 시도해 주세요.');
+            }
+            writeLock = lock;
+        }
 
         // 생활기록 CRUD는 가계부 국가별 데이터와 분리된 전용 시트에서 처리합니다.
         if (action === 'create_life_type' || action === 'update_life_type') {
@@ -422,15 +516,16 @@ function doPost(e) {
         }
 
         // 1. 카테고리 추가/삭제 (항상 공통 Category 시트)
-        if (action === 'add_category' || action === 'delete_category') {
+        if (
+            action === 'add_category' ||
+            action === 'update_category' ||
+            action === 'delete_category'
+        ) {
             const catSheet = ss.getSheetByName('Category');
-            if (action === 'add_category') {
-                const allowedTypes = ['income', 'expense', 'card', 'card_KR', 'card_CN'];
-                const catType = String(payload.catType || '').trim();
-                const catLabel = String(payload.catLabel || '').trim();
-                if (!allowedTypes.includes(catType) || !catLabel || catLabel.length > 100) {
-                    throw new Error('카테고리 정보를 확인해 주세요.');
-                }
+            if (action === 'update_category') {
+                updateCategory(ss, payload);
+            } else if (action === 'add_category') {
+                const { catType, catLabel } = readCategoryInput(payload);
                 const value = 'cat_' + new Date().getTime();
                 catSheet.appendRow([catType, value, catLabel]);
             } else {
@@ -615,5 +710,14 @@ function doPost(e) {
         return ContentService.createTextOutput(
             JSON.stringify({ status: 'error', message: error.message })
         ).setMimeType(ContentService.MimeType.JSON);
+    } finally {
+        if (writeLock) {
+            // 다음 요청이 최신 시트를 읽도록 변경을 반영한 뒤 잠금을 풉니다.
+            try {
+                SpreadsheetApp.flush();
+            } finally {
+                writeLock.releaseLock();
+            }
+        }
     }
 }

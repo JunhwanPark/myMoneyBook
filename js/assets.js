@@ -196,6 +196,16 @@ window.getAssetsTickerInsights = () => {
     return [maturityMessages[rotation], financialMessages[rotation], dividendMessage, principalMessage].join('　•　');
 };
 
+// 목록에서 삭제된 은행·종류 등을 쓰는 기존 기록도 값을 잃지 않도록 선택지를 보충합니다.
+const setAssetSelectValue = (elId, value) => {
+    const select = document.getElementById(elId);
+    const text = String(value ?? '');
+    if (text && ![...select.options].some((option) => option.value === text)) {
+        select.add(new Option(text, text));
+    }
+    select.value = text;
+};
+
 window.assetSortMode = window.assetSortMode || 'end';
 window.expandedAssetYears = window.expandedAssetYears || new Set();
 window.assetYearExpansionInitialized = window.assetYearExpansionInitialized || false;
@@ -544,13 +554,13 @@ window.openDepositModal = (id = null) => {
         if (d) {
             document.getElementById('deposit-modal-title').innerText = '예적금 수정';
             document.getElementById('dep-input-id').value = d.ID;
-            document.getElementById('dep-input-bank').value = d.은행;
-            document.getElementById('dep-input-owner').value = d.명의자;
+            setAssetSelectValue('dep-input-bank', d.은행);
+            setAssetSelectValue('dep-input-owner', d.명의자);
             document.getElementById('dep-input-start').value = d.가입일;
             document.getElementById('dep-input-end').value = d.만기일;
-            document.getElementById('dep-input-type').value = d.종류;
+            setAssetSelectValue('dep-input-type', d.종류);
             document.getElementById('dep-input-rate').value = d.이율;
-            document.getElementById('dep-input-tax').value = d.과세여부;
+            setAssetSelectValue('dep-input-tax', d.과세여부);
             document.getElementById('dep-input-principal').value = Number(
                 d.원금 || 0
             ).toLocaleString('ko-KR');
@@ -599,7 +609,7 @@ window.closeDepositModal = () => {
 // ==========================================
 // 🚀 2. 예적금 관련 서버 통신 (보안 토큰 적용)
 // ==========================================
-window.saveDeposit = () => {
+window.saveDeposit = async () => {
     const id = document.getElementById('dep-input-id').value;
     const startDate = document.getElementById('dep-input-start').value;
     const endDate = document.getElementById('dep-input-end').value;
@@ -613,7 +623,6 @@ window.saveDeposit = () => {
         : String(estimatedPreTax || typedPreTax || '');
     const payload = {
         action: id ? 'update_deposit' : 'create_deposit',
-        token: window.googleAuthToken, // 👈 🛡️ 보안 마패 추가
         id: id || 'dep_' + Date.now(),
         startDate,
         endDate,
@@ -638,6 +647,7 @@ window.saveDeposit = () => {
         return window.showToast('필수 항목을 모두 입력해 주세요.');
     }
 
+    if (!(await window.confirmGoogleSession())) return;
     window.setSyncStatus('syncing');
     closeDepositModal();
 
@@ -662,7 +672,7 @@ window.saveDeposit = () => {
 
     renderAssetsList();
 
-    fetch(GAS_URL, { method: 'POST', body: JSON.stringify(payload) })
+    window.postToGas(payload)
         .then((res) => res.json())
         .then((data) => {
             if (data.status !== 'success') throw new Error(data.message || '저장에 실패했습니다.');
@@ -681,6 +691,7 @@ window.saveDeposit = () => {
 
 window.deleteDeposit = async () => {
     if (!confirm('이 상품을 삭제하시겠습니까?')) return;
+    if (!(await window.confirmGoogleSession())) return;
     window.setSyncStatus('syncing');
     const id = document.getElementById('dep-input-id').value;
     const deletedDeposit = window.globalDeposits.find((deposit) => String(deposit.ID) === String(id));
@@ -690,10 +701,7 @@ window.deleteDeposit = async () => {
     renderAssetsList();
 
     try {
-        const response = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({ action: 'delete_deposit', token: window.googleAuthToken, id }),
-        });
+        const response = await window.postToGas({ action: 'delete_deposit', id });
         const result = await response.json();
         if (!response.ok || result.status !== 'success') {
             throw new Error(result.message || `HTTP ${response.status}`);
@@ -899,8 +907,8 @@ window.openDividendModal = (id = null) => {
             document.getElementById('div-input-id').value = d.ID;
             document.getElementById('div-input-date').value = d.Date;
             document.getElementById('div-input-stock').value = d.Stock;
-            if (d.Owner) document.getElementById('div-input-owner').value = d.Owner;
-            if (d.Broker) document.getElementById('div-input-broker').value = d.Broker;
+            if (d.Owner) setAssetSelectValue('div-input-owner', d.Owner);
+            if (d.Broker) setAssetSelectValue('div-input-broker', d.Broker);
             document.getElementById('div-input-pretax').value = Number(d.Gross || 0).toLocaleString(
                 'ko-KR'
             );
@@ -928,11 +936,10 @@ window.closeDividendModal = () => {
     setTimeout(() => modal.classList.add('hidden'), 300);
 };
 
-window.saveDividend = () => {
+window.saveDividend = async () => {
     const idInput = document.getElementById('div-input-id').value;
     const payload = {
         action: idInput ? 'update_dividend' : 'create_dividend',
-        token: window.googleAuthToken, // 👈 🛡️ 보안 마패 추가
         id: idInput || 'div_' + Date.now(),
         date: document.getElementById('div-input-date').value,
         stock: document.getElementById('div-input-stock').value,
@@ -945,6 +952,7 @@ window.saveDividend = () => {
     if (!payload.date || !payload.stock || !payload.broker || !payload.owner)
         return window.showToast('모두 입력해 주세요.');
 
+    if (!(await window.confirmGoogleSession())) return;
     window.setSyncStatus('syncing');
     closeDividendModal();
 
@@ -964,7 +972,7 @@ window.saveDividend = () => {
 
     renderDividendsList();
 
-    fetch(GAS_URL, { method: 'POST', body: JSON.stringify(payload) })
+    window.postToGas(payload)
         .then((res) => res.json())
         .then((data) => {
             if (data.status !== 'success') throw new Error(data.message || '저장에 실패했습니다.');
@@ -982,6 +990,7 @@ window.saveDividend = () => {
 
 window.deleteDividend = async () => {
     if (!confirm('삭제하시겠습니까?')) return;
+    if (!(await window.confirmGoogleSession())) return;
     window.setSyncStatus('syncing');
     const id = document.getElementById('div-input-id').value;
     const deletedDividend = window.globalDividends.find((dividend) => String(dividend.ID) === String(id));
@@ -991,10 +1000,7 @@ window.deleteDividend = async () => {
     renderDividendsList();
 
     try {
-        const response = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({ action: 'delete_dividend', token: window.googleAuthToken, id }),
-        });
+        const response = await window.postToGas({ action: 'delete_dividend', id });
         const result = await response.json();
         if (!response.ok || result.status !== 'success') {
             throw new Error(result.message || `HTTP ${response.status}`);
@@ -1247,6 +1253,129 @@ window.closeCombinedOwnerDetail = () => {
         .classList.add('translate-y-full');
     setTimeout(() => modal.classList.add('hidden'), 300);
 
+};
+
+// ==========================================
+// ⚙️ 자산 설정 목록 (은행·증권사·명의자·종류·과세 기준)
+// ==========================================
+window.openAssetConfigModal = (type, title) => {
+    window.currentAssetConfigType = type;
+    document.getElementById('asset-config-title').innerText = title;
+    document.getElementById('new-asset-config-label').value = '';
+
+    const container = document.getElementById('asset-config-list-container');
+    const orderKey = 'assetOrder_' + type;
+    const savedOrder = window.readStoredArraySetting(orderKey);
+    const items = globalCategories
+        .filter((c) => c.Type === type)
+        .sort((a, b) => {
+            const idxA = savedOrder.indexOf(a.Value);
+            const idxB = savedOrder.indexOf(b.Value);
+            if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+            if (idxA !== -1) return -1;
+            if (idxB !== -1) return 1;
+            return String(a.Label).localeCompare(String(b.Label));
+        });
+
+    container.innerHTML = items.length
+        ? ''
+        : '<li class="py-4 text-center text-gray-500 text-sm">등록된 항목이 없습니다.</li>';
+    items.forEach((c) => {
+        container.insertAdjacentHTML(
+            'beforeend',
+            `<li class="py-2.5 flex justify-between items-center gap-2 bg-white" data-id="${escapeHTML(c.Value)}">
+                <div class="flex items-center gap-2 overflow-hidden flex-1">
+                    <span class="material-symbols-outlined text-gray-400 cursor-grab active:cursor-grabbing hover:text-gray-600 drag-handle text-[18px] p-1">menu</span>
+                    <span class="text-sm font-medium text-gray-800 truncate">${escapeHTML(c.Label)}</span>
+                </div>
+                <button type="button" aria-label="삭제" class="text-gray-400 hover:text-red-500 transition p-1 shrink-0">
+                    <span class="material-symbols-outlined text-sm">delete</span>
+                </button>
+            </li>`
+        );
+        container.lastElementChild
+            .querySelector('button')
+            .addEventListener('click', () => window.deleteAssetConfig(c.Value));
+    });
+
+    const modal = document.getElementById('asset-config-modal');
+    modal.classList.remove('hidden');
+    setTimeout(() => {
+        modal.classList.remove('opacity-0');
+        document.getElementById('asset-config-modal-content').classList.remove('scale-95');
+    }, 10);
+
+    window.assetConfigSortable?.destroy();
+    window.assetConfigSortable = null;
+    if (!items.length) return;
+    const initializeSortable = () => {
+        // 라이브러리를 기다리는 동안 닫거나 다른 목록을 열었다면 적용하지 않습니다.
+        if (
+            window.assetConfigSortable ||
+            window.currentAssetConfigType !== type ||
+            modal.classList.contains('hidden')
+        ) return;
+        window.assetConfigSortable = new Sortable(container, {
+            handle: '.drag-handle',
+            animation: 150,
+            ghostClass: 'bg-gray-50',
+            onEnd: () => {
+                const newOrder = [...container.children].map((li) => li.getAttribute('data-id'));
+                localStorage.setItem(orderKey, JSON.stringify(newOrder));
+            },
+        });
+    };
+    if (typeof Sortable === 'undefined') {
+        window.loadExternalScript('https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js')
+            .then(initializeSortable)
+            .catch((error) => console.error('자산 목록 정렬 라이브러리 로드 실패:', error));
+    } else {
+        initializeSortable();
+    }
+};
+
+window.closeAssetConfigModal = () => {
+    const modal = document.getElementById('asset-config-modal');
+    modal.classList.add('hidden', 'opacity-0');
+    document.getElementById('asset-config-modal-content').classList.add('scale-95');
+};
+
+const changeAssetConfig = async (payload, successMessage) => {
+    const type = window.currentAssetConfigType;
+    const title = document.getElementById('asset-config-title').innerText;
+    window.setSyncStatus('syncing');
+    showLoader();
+    try {
+        await sendCategoryAction(payload);
+        const synced = await window.loadDailyRecords(true);
+        if (!synced) throw new Error('변경했지만 목록을 새로 불러오지 못했습니다. 다시 동기화해 주세요.');
+        window.openAssetConfigModal(type, title);
+        window.showToast(successMessage, 'success');
+    } catch (error) {
+        console.error('자산 설정 변경 실패:', error);
+        window.setSyncStatus('error');
+        window.showToast(error.message || '자산 설정을 변경하지 못했습니다.');
+    } finally {
+        hideLoader();
+    }
+};
+
+window.addAssetConfig = async () => {
+    const type = window.currentAssetConfigType;
+    const label = document.getElementById('new-asset-config-label').value.trim();
+    if (!label) return window.showToast('항목 이름을 입력해 주세요.');
+    if (globalCategories.some((c) => c.Type === type && String(c.Label) === label)) {
+        return window.showToast('이미 등록된 항목입니다.');
+    }
+    await changeAssetConfig(
+        { action: 'add_category', catType: type, catLabel: label },
+        '항목을 추가했습니다.'
+    );
+};
+
+window.deleteAssetConfig = async (catValue) => {
+    if (!confirm('이 항목을 목록에서 삭제할까요? (기존 기록은 유지됩니다)')) return;
+    await changeAssetConfig({ action: 'delete_category', catValue }, '항목을 삭제했습니다.');
 };
 
 // ==========================================

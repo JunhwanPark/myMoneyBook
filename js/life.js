@@ -495,7 +495,7 @@ window.closeLifeRecordModal = () => {
     setTimeout(() => modal.classList.add('hidden'), 250);
 };
 
-window.saveLifeRecord = () => {
+window.saveLifeRecord = async () => {
     const saveButton = document.getElementById('life-record-save');
     if (saveButton.disabled) return;
     const type = lifeTypeById(document.getElementById('life-record-type').value);
@@ -517,7 +517,6 @@ window.saveLifeRecord = () => {
     const value = Number(rawValue) * (isCounter && direction === 'decrease' ? -1 : 1);
     const payload = {
         action,
-        token: window.googleAuthToken,
         id: document.getElementById('life-record-id').value,
         typeId: type.ID,
         date,
@@ -527,6 +526,10 @@ window.saveLifeRecord = () => {
     };
 
     saveButton.disabled = true;
+    if (!(await window.confirmGoogleSession())) {
+        saveButton.disabled = false;
+        return;
+    }
     const previousRecord = payload.id
         ? window.lifeRecords.find((record) => String(record.ID) === String(payload.id))
         : null;
@@ -557,7 +560,7 @@ window.saveLifeRecord = () => {
     // 화면은 먼저 갱신하고 저장 요청과 최신 데이터 동기화는 백그라운드에서 처리합니다.
     void (async () => {
         try {
-            const response = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(payload) });
+            const response = await window.postToGas(payload);
             const result = await response.json();
             if (!response.ok || result.status !== 'success') {
                 throw new Error(result.message || '저장에 실패했습니다.');
@@ -592,10 +595,7 @@ window.deleteLifeRecord = async () => {
     window.markLifeDataChanged?.();
     window.setSyncStatus('syncing');
     try {
-        const response = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({ action: 'delete_life_record', token: window.googleAuthToken, id }),
-        });
+        const response = await window.postToGas({ action: 'delete_life_record', id });
         const result = await response.json();
         if (!response.ok || result.status !== 'success') throw new Error(result.message || '삭제에 실패했습니다.');
         window.closeLifeRecordModal();
@@ -641,10 +641,7 @@ window.saveLifeType = async () => {
     window.markLifeDataChanged?.();
     window.setSyncStatus('syncing');
     try {
-        const response = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({ action: 'create_life_type', token: window.googleAuthToken, name, kind, unit }),
-        });
+        const response = await window.postToGas({ action: 'create_life_type', name, kind, unit });
         const result = await response.json();
         if (!response.ok || result.status !== 'success') throw new Error(result.message || '기록 종류 저장에 실패했습니다.');
         window.closeLifeTypeModal();
@@ -662,10 +659,7 @@ window.setLifeTypeActive = async (id, active) => {
     window.markLifeDataChanged?.();
     window.setSyncStatus('syncing');
     try {
-        const response = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({ action: 'update_life_type', token: window.googleAuthToken, id, active }),
-        });
+        const response = await window.postToGas({ action: 'update_life_type', id, active });
         const result = await response.json();
         if (!response.ok || result.status !== 'success') throw new Error(result.message || '변경에 실패했습니다.');
         const synced = await window.loadDailyRecords(true);
