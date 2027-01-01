@@ -754,11 +754,36 @@ window.updateMonthlyTotals = function () {
 
 // 날짜별 수입·지출 합계가 그달의 1~3위인 날에 표시할 배지입니다. (날짜 -> HTML)
 let calendarRankBadges = new Map();
+// 그달에 지출한 날들을 금액 순으로 3등분한 단계입니다. 3이 가장 많이 쓴 날입니다. (날짜 -> 1~3)
+let calendarSpendLevels = new Map();
+
+// 좁은 날짜 칸에서 잘리지 않도록 1만 이상은 줄여 씁니다. 정확한 금액은 날짜를 누르면 나옵니다.
+window.formatCalendarAmount = (amount) => {
+    const sign = amount < 0 ? '-' : '';
+    const value = Math.abs(amount);
+    const short = (number, digits) =>
+        number.toLocaleString('en-US', { maximumFractionDigits: digits });
+    // 반올림하면 다음 단위가 되는 금액은 그 단위로 표시합니다. (예: 9,999.9 -> 1만)
+    if (Math.round(value / 10000) >= 10000) return `${sign}${short(value / 100000000, 1)}억`;
+    if (Math.round(value) >= 10000) {
+        return `${sign}${short(value / 10000, value >= 1000000 ? 0 : 1)}만`;
+    }
+    return sign + short(value, value >= 100 ? 0 : value >= 10 ? 1 : 2);
+};
 
 const updateCalendarRanks = (totals) => {
     calendarRankBadges = new Map();
+    calendarSpendLevels = new Map();
     const months = new Set(Object.keys(totals).map((date) => date.slice(0, 7)));
     months.forEach((month) => {
+        const spendDates = Object.keys(totals).filter(
+            (date) => date.startsWith(month) && totals[date].ex > 0
+        );
+        spendDates.forEach((date) => {
+            const position = spendDates.filter((other) => totals[other].ex <= totals[date].ex).length;
+            calendarSpendLevels.set(date, Math.ceil((position / spendDates.length) * 3));
+        });
+
         [
             ['in', 'income', '수입'],
             ['ex', 'expense', '지출'],
@@ -780,6 +805,7 @@ const updateCalendarRanks = (totals) => {
     // 이미 그려진 날짜 칸은 바로 갱신합니다. 달을 옮기면 dayCellContent가 새로 그립니다.
     document.querySelectorAll('#calendar [data-rank-date]').forEach((slot) => {
         slot.innerHTML = calendarRankBadges.get(slot.dataset.rankDate) || '';
+        slot.dataset.spendLevel = calendarSpendLevels.get(slot.dataset.rankDate) || 0;
     });
 };
 
@@ -803,18 +829,8 @@ window.initCalendar = () => {
             const { date } = info;
             const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
             return {
-                html: `${dayNumber}<span class="calendar-ranks" data-rank-date="${dateKey}">${calendarRankBadges.get(dateKey) || ''}</span>`,
+                html: `${dayNumber}<span class="calendar-ranks" data-rank-date="${dateKey}" data-spend-level="${calendarSpendLevels.get(dateKey) || 0}">${calendarRankBadges.get(dateKey) || ''}</span>`,
             };
-        },
-        eventDidMount: (info) => {
-            const digitCount = info.event.title.replace(/\D/g, '').length;
-            if (digitCount < 7) return;
-
-            const title = info.el.querySelector('.fc-event-title');
-            if (!title) return;
-            title.style.fontSize = '0.68em';
-            title.style.letterSpacing = '-0.04em';
-            title.style.whiteSpace = 'nowrap';
         },
         dateClick: (info) => {
             if (typeof openWeeklyModal === 'function') openWeeklyModal(info.dateStr);
@@ -870,7 +886,7 @@ window.renderCalendarEvents = () => {
         events.push({
             title:
                 t.ex !== 0
-                    ? (t.ex < 0 ? '-' : '') + Math.abs(t.ex).toLocaleString('en-US')
+                    ? formatCalendarAmount(t.ex)
                     : '\u00A0',
             start: d,
             allDay: true,
@@ -882,7 +898,7 @@ window.renderCalendarEvents = () => {
         events.push({
             title:
                 t.in !== 0
-                    ? (t.in < 0 ? '-' : '') + Math.abs(t.in).toLocaleString('en-US')
+                    ? formatCalendarAmount(t.in)
                     : '\u00A0',
             start: d,
             allDay: true,

@@ -251,11 +251,7 @@ nav {
 }
 
 .fc-col-header-cell {
-    padding: 10px 0 !important;
-    font-weight: 700 !important;
-    color: var(--text-muted) !important;
-    font-size: 12px;
-    background-color: #f9fafb;
+    padding: 6px 0 8px !important;
 }
 
 .fc-daygrid-day {
@@ -264,10 +260,9 @@ nav {
 
 /* 💡 HTML에 있던 min-height, margin-top 등 미세 조정값 병합 */
 .fc-daygrid-day-frame {
-    background-color: #f9fafb;
-    border: 1px solid #e5e7eb !important;
-    border-radius: 12px !important;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    background-color: #f8f9fb;
+    border: 1px solid transparent !important;
+    border-radius: 10px !important;
     min-height: 60px !important;
     height: auto !important;
     overflow: visible !important;
@@ -385,9 +380,12 @@ nav {
     background: #ef4444;
 }
 
-.fc-day-today .fc-daygrid-day-frame {
-    background-color: #f5f3ff !important;
-    border-color: #c4b5fd !important;
+.fc .fc-daygrid-day.fc-day-today {
+    background-color: transparent;
+}
+
+.fc-day-today:not(.fc-day-other) .fc-daygrid-day-frame {
+    border: 1.5px solid var(--theme-color) !important;
 }
 
 .fc-day-today .fc-daygrid-day-number {
@@ -408,9 +406,9 @@ nav {
 }
 
 .fc-event-title {
-    font-weight: 800 !important;
+    font-weight: 700 !important;
     font-size: 10px !important;
-    letter-spacing: -0.2px;
+    letter-spacing: -0.3px;
     line-height: 1.1 !important;
 }
 
@@ -1330,10 +1328,6 @@ html.dark-mode .spending-ticker-delta--more {
     background: #38232b;
 }
 
-html.dark-mode .fc-col-header-cell,
-html.dark-mode .fc-daygrid-day-frame {
-    background-color: #202630;
-}
 
 html.dark-mode .fc-scrollgrid-section-header,
 html.dark-mode .fc-scrollgrid-section-header > *,
@@ -1343,13 +1337,8 @@ html.dark-mode .fc-scrollgrid-section-header th {
     background-color: #202630 !important;
 }
 
-html.dark-mode .fc-daygrid-day-frame {
-    border-color: #3d4653 !important;
-}
-
-html.dark-mode .fc-day-today .fc-daygrid-day-frame {
-    background-color: color-mix(in srgb, var(--theme-color) 22%, #202630) !important;
-    border-color: color-mix(in srgb, var(--theme-color) 55%, #3d4653) !important;
+html.dark-mode .fc-day-today:not(.fc-day-other) .fc-daygrid-day-frame {
+    border-color: color-mix(in srgb, var(--theme-color) 65%, #ffffff) !important;
 }
 
 html.dark-mode .fc-daygrid-day-number,
@@ -1636,7 +1625,9 @@ html.dark-mode .active\:bg-red-100:active {
 .fc-daygrid-event.calendar-expense-event,
 .fc-daygrid-event.calendar-income-event {
     border-radius: 5px !important;
-    padding: 1px 3px !important;
+    margin: 0 !important;
+    padding: 1px 0 !important;
+    text-align: center;
 }
 
 .fc-daygrid-event.calendar-expense-event {
@@ -1659,33 +1650,47 @@ html.dark-mode .active\:bg-red-100:active {
     visibility: hidden !important;
 }
 
-.fc-col-header-cell:first-child {
-    border-radius: 12px 0 0 12px;
+.fc .fc-col-header-cell-cushion {
+    display: block;
+    padding: 0;
+    color: #6b7280;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
 }
 
-.fc-col-header-cell:last-child {
-    border-radius: 0 12px 12px 0;
+.fc .fc-day-sun .fc-col-header-cell-cushion {
+    color: #dc2626;
 }
 
-.fc-col-header-cell-cushion {
-    display: inline-flex;
-    min-width: 30px;
-    height: 27px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    background-color: #f3f4f6;
-    color: #4b5563 !important;
+.fc .fc-day-sat .fc-col-header-cell-cushion {
+    color: #2563eb;
 }
 
-.fc-col-header-cell.fc-day-sun .fc-col-header-cell-cushion {
-    background-color: #fee2e2;
-    color: #dc2626 !important;
+/* 지출이 많은 날일수록 칸을 진하게 표시합니다. */
+.fc-day-other .fc-daygrid-day-frame {
+    background-color: transparent;
 }
 
-.fc-col-header-cell.fc-day-sat .fc-col-header-cell-cushion {
-    background-color: #dbeafe;
-    color: #2563eb !important;
+.fc-daygrid-day-frame:has([data-spend-level='1']) {
+    background-color: #fff1f2;
+}
+
+.fc-daygrid-day-frame:has([data-spend-level='2']) {
+    background-color: #ffe4e6;
+}
+
+.fc-daygrid-day-frame:has([data-spend-level='3']) {
+    background-color: #fecdd3;
+}
+
+/* 가장 진한 칸에서도 금액이 또렷하도록 글자색을 한 단계 어둡게 합니다. */
+html:not(.dark-mode) .fc-daygrid-day-frame:has([data-spend-level='3']) .calendar-expense-event .fc-event-title {
+    color: #b91c1c !important;
+}
+
+html:not(.dark-mode) .fc-daygrid-day-frame:has([data-spend-level='3']) .calendar-income-event .fc-event-title {
+    color: #1d4ed8 !important;
 }
 
 .fc-day-sun:not(.fc-day-today) .fc-daygrid-day-number {
@@ -1742,19 +1747,32 @@ html.dark-mode .fc-day-sat:not(.fc-day-today) .fc-daygrid-day-number {
     color: #93c5fd !important;
 }
 
-html.dark-mode .fc-col-header-cell-cushion {
-    background-color: #29313d;
-    color: #d1d5db !important;
-}
-
-html.dark-mode .fc-day-sun .fc-col-header-cell-cushion {
-    background-color: #38232b;
+html.dark-mode .fc .fc-day-sun .fc-col-header-cell-cushion {
     color: #fb7185 !important;
 }
 
-html.dark-mode .fc-day-sat .fc-col-header-cell-cushion {
-    background-color: #202c40;
+html.dark-mode .fc .fc-day-sat .fc-col-header-cell-cushion {
     color: #93c5fd !important;
+}
+
+html.dark-mode .fc-daygrid-day:not(.fc-day-other) .fc-daygrid-day-frame {
+    background-color: #262d38;
+}
+
+html.dark-mode .fc-daygrid-day-frame:has([data-spend-level='1']) {
+    background-color: #35252d !important;
+}
+
+html.dark-mode .fc-daygrid-day-frame:has([data-spend-level='2']) {
+    background-color: #4a2832 !important;
+}
+
+html.dark-mode .fc-daygrid-day-frame:has([data-spend-level='3']) {
+    background-color: #652d3b !important;
+}
+
+html.dark-mode .fc-daygrid-day-frame:has([data-spend-level='3']) .calendar-expense-event .fc-event-title {
+    color: #fda4af !important;
 }
 
 html.dark-mode #main-app > nav {
