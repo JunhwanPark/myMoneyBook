@@ -752,6 +752,37 @@ window.updateMonthlyTotals = function () {
     if (typeof window.updateSpendingTicker === 'function') window.updateSpendingTicker();
 };
 
+// 날짜별 수입·지출 합계가 그달의 1~3위인 날에 표시할 배지입니다. (날짜 -> HTML)
+let calendarRankBadges = new Map();
+
+const updateCalendarRanks = (totals) => {
+    calendarRankBadges = new Map();
+    const months = new Set(Object.keys(totals).map((date) => date.slice(0, 7)));
+    months.forEach((month) => {
+        [
+            ['in', 'income', '수입'],
+            ['ex', 'expense', '지출'],
+        ].forEach(([key, type, label]) => {
+            Object.keys(totals)
+                .filter((date) => date.startsWith(month) && totals[date][key] > 0)
+                .sort((a, b) => totals[b][key] - totals[a][key] || a.localeCompare(b))
+                .slice(0, 3)
+                .forEach((date, index) => {
+                    const title = `${label} ${index + 1}위`;
+                    calendarRankBadges.set(
+                        date,
+                        `${calendarRankBadges.get(date) || ''}<span class="calendar-rank calendar-rank-${type}" role="img" aria-label="${title}" title="${title}">${index + 1}</span>`
+                    );
+                });
+        });
+    });
+
+    // 이미 그려진 날짜 칸은 바로 갱신합니다. 달을 옮기면 dayCellContent가 새로 그립니다.
+    document.querySelectorAll('#calendar [data-rank-date]').forEach((slot) => {
+        slot.innerHTML = calendarRankBadges.get(slot.dataset.rankDate) || '';
+    });
+};
+
 // 💡 달력(FullCalendar) 초기화 (유령 렌더링 문제 완벽 해결!)
 window.initCalendar = () => {
     const calendarEl = document.getElementById('calendar');
@@ -765,18 +796,14 @@ window.initCalendar = () => {
         height: 'auto',
         fixedWeekCount: false,
         dayCellContent: (info) => {
-            const date = info.date;
-            const payday = new Date(date.getFullYear(), date.getMonth(), 21);
-            if (payday.getDay() === 6) payday.setDate(20);
-            else if (payday.getDay() === 0) payday.setDate(19);
-
-            const isPayday =
-                date.getFullYear() === payday.getFullYear() &&
-                date.getMonth() === payday.getMonth() &&
-                date.getDate() === payday.getDate();
             const dayNumber = info.dayNumberText.replace('일', '');
+            // 앞뒤 달의 날짜에는 순위를 표시하지 않습니다.
+            if (info.isOther) return { html: dayNumber };
+
+            const { date } = info;
+            const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
             return {
-                html: `${dayNumber}${isPayday ? '<span class="calendar-payday-badge" aria-label="월급날" title="월급날">💵</span>' : ''}`,
+                html: `${dayNumber}<span class="calendar-ranks" data-rank-date="${dateKey}">${calendarRankBadges.get(dateKey) || ''}</span>`,
             };
         },
         eventDidMount: (info) => {
@@ -833,6 +860,8 @@ window.renderCalendarEvents = () => {
                 : (totals[date].in += Number(item.Amount));
         });
     }
+
+    updateCalendarRanks(totals);
 
     const events = [];
     for (const [d, t] of Object.entries(totals)) {

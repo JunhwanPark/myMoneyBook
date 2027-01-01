@@ -364,6 +364,46 @@
             switchTab('monthly', '달력', el('nav-btn-sub'));
             await wait(400);
             check('달력이 표시된다', document.querySelectorAll('.fc-daygrid-day').length >= 28);
+            const record = (ID, Date, Type, Amount) => ({ ID, Date, Type, Category: 'a', Amount, Memo: memo(ID) });
+            globalData = [
+                record('e1', '2026-12-03', 'expense', 600),
+                record('e2', '2026-12-03', 'expense', 600),
+                record('e3', '2026-12-05', 'expense', 1000),
+                record('e4', '2026-12-07', 'expense', 500),
+                record('e5', '2026-12-09', 'expense', 300),
+                record('e6', '2026-11-30', 'expense', 9999),
+                record('i1', '2026-12-05', 'income', 5000),
+            ];
+            const ranks = () =>
+                [...document.querySelectorAll('#calendar .calendar-rank')]
+                    .map((badge) => `${Number(badge.parentElement.dataset.rankDate.slice(8))}일 ${badge.title}`)
+                    .join();
+            calendar.gotoDate(new Date(2026, 11, 1));
+            renderCalendarEvents();
+            await wait(200);
+            const december = '3일 지출 1위,5일 수입 1위,5일 지출 2위,7일 지출 3위';
+            check('달력에 날짜별 합계 순위를 표시한다', ranks() === december, ranks());
+            check('달력에 월급날 표시가 없다', !el('calendar').textContent.includes('💵'));
+            const today = document.querySelector('#calendar .fc-daygrid-day[data-date="2026-12-05"]');
+            today.classList.add('fc-day-today');
+            const todayNumber = today.querySelector('.fc-daygrid-day-number').getBoundingClientRect();
+            const todayRanks = today.querySelector('.calendar-ranks').getBoundingClientRect();
+            const todayCell = today.querySelector('.fc-daygrid-day-frame').getBoundingClientRect();
+            check(
+                '오늘 날짜의 순위가 날짜와 떨어져 칸 오른쪽에 표시된다',
+                todayRanks.width > 0 &&
+                    todayRanks.left >= todayNumber.right &&
+                    todayCell.right - todayRanks.right >= 0 &&
+                    todayCell.right - todayRanks.right <= 5,
+                `${todayNumber.right} / ${todayRanks.left}-${todayRanks.right} / ${todayCell.right}`
+            );
+            globalData = globalData.filter((item) => item.ID !== 'e3');
+            renderCalendarEvents();
+            await wait(200);
+            check('내역이 바뀌면 달력 순위도 바뀐다', ranks() === '3일 지출 1위,5일 수입 1위,7일 지출 2위,9일 지출 3위', ranks());
+            calendar.gotoDate(new Date(2026, 10, 1));
+            await wait(200);
+            check('달을 옮기면 그달의 순위를 표시한다', ranks() === '30일 지출 1위', ranks());
             for (const mode of ['expense', 'income', 'cumulative', 'comparison']) setChartMode(mode);
             switchTab('stats', '통계', el('nav-btn-stats'));
             check('통계 차트가 표시된다', Chart.getChart(el('mainChart')));
