@@ -125,7 +125,7 @@ const renderLedgerReportCard = (country, data, isComparablePeriod) => {
                 <div class="flex items-center gap-1.5 shrink-0">
                     ${country === 'CN' ? `
                         <span class="text-[9px] text-gray-500 whitespace-nowrap">${exchangeRate ? `1¥ ≈ ${exchangeRate.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}원` : '환율 없음'}</span>
-                        <button type="button" onclick="toggleFamilyReportCnCurrency()" ${exchangeRate ? '' : 'disabled'} class="min-w-7 h-7 px-1.5 rounded-md border ${showKrw ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-200 bg-white/70 text-gray-600'} flex items-center justify-center text-xs font-black disabled:opacity-40" aria-label="${showKrw ? '위안화로 보기' : '원화로 보기'}" title="${showKrw ? '위안화로 보기' : '원화로 보기'}">
+                        <button type="button" onclick="toggleFamilyReportCnCurrency()" ${exchangeRate ? '' : 'disabled'} aria-pressed="${showKrw}" class="report-currency-toggle min-w-7 h-7 px-1.5 rounded-md border ${showKrw ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-200 bg-white/70 text-gray-600'} flex items-center justify-center text-xs font-black disabled:opacity-40" aria-label="${showKrw ? '위안화로 보기' : '원화로 보기'}" title="${showKrw ? '위안화로 보기' : '원화로 보기'}">
                             ${showKrw ? '₩' : '¥'}
                         </button>` : ''}
                     <span class="text-[9px] text-gray-500 whitespace-nowrap">${data.count}건</span>

@@ -361,6 +361,51 @@
         },
 
         async 화면() {
+            // ---------- 월간 리포트 색 ----------
+            const reportColors = (mode, dark) => {
+                document.documentElement.classList.toggle('dark-mode', dark);
+                switchAppMode(mode);
+                openMonthlyFamilyReport();
+                const colors = [el('spending-ticker-label'), ...el('monthly-family-report').querySelectorAll('*')].map((node) => {
+                    const style = getComputedStyle(node);
+                    return [style.color, style.backgroundColor, style.borderTopColor].join();
+                });
+                closeMonthlyFamilyReport();
+                return JSON.stringify(colors);
+            };
+            const wasDark = document.documentElement.classList.contains('dark-mode');
+            for (const dark of [false, true]) {
+                const expected = reportColors('KR', dark);
+                const different = ['CN', 'LIFE', 'ASSETS'].filter((mode) => reportColors(mode, dark) !== expected);
+                check(`월간 리포트 색이 모드와 관계없이 같다 (${dark ? '어두운' : '밝은'} 화면)`, expected.length > 1000 && !different.length, different);
+            }
+            // 전환 버튼의 글자와 바탕의 명암비 (4.5 이상이면 잘 읽힙니다)
+            const luminance = (color) => {
+                const [r, g, b] = color.match(/[\d.]+/g).map((value) => {
+                    const channel = Number(value) / 255;
+                    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            };
+            const toggleContrast = () => {
+                const style = getComputedStyle(document.querySelector('.report-currency-toggle'));
+                const [low, high] = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => a - b);
+                return (high + 0.05) / (low + 0.05);
+            };
+            const savedRate = localStorage.getItem('cachedCnyRate');
+            localStorage.setItem('cachedCnyRate', '190');
+            openMonthlyFamilyReport();
+            const contrasts = [toggleContrast()];
+            toggleFamilyReportCnCurrency();
+            contrasts.push(toggleContrast());
+            toggleFamilyReportCnCurrency();
+            closeMonthlyFamilyReport();
+            if (savedRate === null) localStorage.removeItem('cachedCnyRate');
+            else localStorage.setItem('cachedCnyRate', savedRate);
+            check('어두운 화면에서 ¥/₩ 전환 버튼이 잘 보인다', contrasts.every((value) => value >= 4.5), contrasts);
+            document.documentElement.classList.toggle('dark-mode', wasDark);
+            switchAppMode('KR');
+
             // ---------- 전광판 ----------
             const has = (insights, part) => [...insights.pinned, ...insights.items].some((text) => text.includes(part));
             const show = (insights) => [...insights.pinned, ...insights.items].join(' | ');
