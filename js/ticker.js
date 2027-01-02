@@ -435,13 +435,8 @@ window.getLifeTickerInsights = (today = new Date()) => {
                     .join(', ');
                 items.push(`${icon} 이번 달 ${title} 사용: ${people}`);
             }
-            // 최근 90일의 사용 속도로 남은 기간을 어림합니다. 기록이 적으면 표시하지 않습니다.
-            const recent = used.filter((record) => daysAgo(record) < 90);
-            const span = Math.min(90, daysAgo(own[0]) + 1);
-            if (hasCharge && remaining > 2 && recent.length >= 3 && span >= 14) {
-                const weeks = Math.round(remaining / (usedAmount(recent) / span) / 7);
-                if (weeks >= 1) items.push(`⏳ ${title}: 지금처럼 쓰면 약 ${weeks}주 뒤에 다 써요.`);
-            }
+            const weeks = hasCharge ? lifeCounterWeeksLeft(own, todayNumber) : null;
+            if (weeks) items.push(`⏳ ${title}: 지금처럼 쓰면 약 ${weeks}주 뒤에 다 써요.`);
             return;
         }
 

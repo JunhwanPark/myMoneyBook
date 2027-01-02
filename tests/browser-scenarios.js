@@ -311,29 +311,43 @@
                 weight('w5', '아내', '2026-12-20', 54),
             ];
             switchTab('life-trends', '추이', el('nav-btn-sub'));
-            const chart = () => {
-                const { labels, datasets } = window.lifeTrendChart.data;
-                return JSON.stringify([labels, datasets.map((dataset) => dataset.data)]);
+            const today = new Date(2026, 11, 31);
+            const cards = () => [...el('life-trend-charts').querySelectorAll('.life-trend-card')].map((card) => card.textContent.replace(/\s+/g, ' '));
+            const show = (kind, months) => {
+                window.lifeTrendMonths[kind] = months;
+                renderLifeTrend(today);
             };
-            const family = chart();
-            check('가족 전체 추이는 모든 날짜를 함께 표시한다', window.lifeTrendChart.data.labels.length === 5, family);
-            document.querySelector('[data-life-person="아내"]').click();
+            show('measurement', 0);
+            check('추이는 사람마다 그래프를 따로 그린다', lifeTrendCharts.length === 2 && cards().length === 2, cards());
+            const [husband, wife] = lifeTrendCharts;
             check(
-                '한 사람의 추이는 그 사람의 첫 기록부터 시작한다',
-                chart() === JSON.stringify([['2026-12-01', '2026-12-20'], [[55, 54]]]),
-                chart()
+                '각자의 추이는 본인의 첫 기록부터 시작한다',
+                husband.scales.x.min === tickerDayNumber('2026-06-01') && wife.scales.x.min === tickerDayNumber('2026-12-01') &&
+                    JSON.stringify(wife.data.datasets[1].data.map(({ y }) => y)) === '[55,54]'
             );
-            document.querySelector('[data-life-person="아내"]').click();
-            check('선택을 해제하면 가족 전체로 돌아온다', chart() === family);
+            check('추이의 눈금은 사람마다 다르고 기록을 모두 담는다', husband.scales.y.min >= 70 && husband.scales.y.min <= 73 && wife.scales.y.max <= 57 && wife.scales.y.max >= 55, [husband.scales.y.min, wife.scales.y.max]);
+            check('추이 위에 현재 값과 변화를 적는다', cards()[0].includes('73kg') && cards()[0].includes('6/1보다 −2kg') && cards()[0].includes('최고 75'), cards()[0]);
+            show('measurement', 1);
+            check('기간을 고르면 그 기간의 기록만 쓴다', lifeTrendCharts[0].data.datasets[1].data.length === 1 && lifeTrendCharts[1].data.datasets[1].data.length === 2);
+            window.lifeRecords = window.lifeRecords.filter((record) => record.ID !== 'w4');
+            show('measurement', 1);
+            check('기간에 기록이 없는 사람은 마지막 기록을 알려준다', lifeTrendCharts.length === 1 && cards()[0].includes('아내') && cards()[1].includes('74kg') && cards()[1].includes('2026/9/1 이후 기록이 없어요'), cards());
+            el('life-trend-periods').querySelectorAll('button')[2].click();
+            check('기간 버튼을 누르면 기간이 바뀐다', window.lifeTrendMonths.measurement === 6 && el('life-trend-periods').querySelector('[aria-pressed="true"]').textContent === '6개월');
 
             window.lifeTypes = [{ ID: 'g', Name: '골프 이용권', Kind: 'counter', Unit: '회', Active: true }];
-            window.lifeRecords = [
-                { ID: 'g1', TypeID: 'g', Person: '', Date: '2026-06-01', Value: 20 },
-                { ID: 'g2', TypeID: 'g', Person: '아내', Date: '2026-07-01', Value: -1 },
-            ];
-            renderLifeTrend();
-            document.querySelector('[data-life-person="가족 전체"]').click();
-            check('이용권 추이는 선택해도 그대로 표시된다', chart() === JSON.stringify([['2026-06-01', '2026-07-01'], [[20, 19]]]), chart());
+            const use = (Date, Value, Person) => ({ ID: 'g' + Date, TypeID: 'g', Person, Date, Value });
+            window.lifeRecords = [use('2026-06-01', 20, ''), use('2026-07-01', -1, '아내'), use('2026-11-10', -2, '남편'), use('2026-12-01', -1, '아내'), use('2026-12-20', -3, '남편')];
+            show('counter', 3);
+            const usage = () => JSON.stringify(lifeTrendCharts[0].data.datasets.map(({ label, data }) => [label, data]));
+            check('이용권은 사람별 월 사용량을 표시한다', usage() === JSON.stringify([['아내', [0, 0, 1]], ['남편', [0, 2, 3]]]), usage());
+            check('이용권의 남은 횟수와 남은 기간을 표시한다', cards()[0].includes('13회') && cards()[0].includes('약 28주'), cards()[0]);
+            show('counter', 0);
+            check('이용권 전체 기간은 첫 사용한 달부터 표시한다', lifeTrendCharts[0].data.labels.join() === '26/7,26/8,26/9,26/10,26/11,26/12', lifeTrendCharts[0].data.labels);
+            window.lifeRecords = [];
+            renderLifeTrend(today);
+            check('기록이 없으면 안내를 표시한다', !lifeTrendCharts.length && cards()[0].includes('아직 없습니다') && isHidden('life-trend-periods'));
+            window.lifeTrendMonths = { measurement: 6, counter: 6 };
         },
 
         async 검색과자동완성() {

@@ -1,7 +1,6 @@
 // 가족 생활기록: 측정값과 누적형 횟수 기록
 window.lifeTypes = window.lifeTypes || [];
 window.lifeRecords = window.lifeRecords || [];
-window.lifeTrendChart = null;
 
 const lifeEscape = (value) =>
     typeof window.escapeHTML === 'function' ? window.escapeHTML(value) : String(value ?? '');
@@ -211,21 +210,275 @@ window.renderLifeMode = () => {
     else if (activeViewId === 'view-life-types') window.renderLifeTypes();
 };
 
-window.toggleLifeTrendPerson = (person) => {
-    const typeId = String(document.getElementById('life-trend-type-select')?.value || '');
-    const currentSelection = window.lifeTrendSelectedPerson;
-    window.lifeTrendSelectedPerson = currentSelection?.typeId === typeId && currentSelection.person === person
-        ? null
-        : { typeId, person };
+// ---------- 기록 추이 ----------
+const LIFE_TREND_COLORS = ['#d97706', '#0d9488', '#e11d48', '#7c3aed', '#2563eb'];
+const LIFE_TREND_GRID = 'rgba(156, 163, 175, 0.15)';
+const LIFE_TREND_TEXT = '#9ca3af';
+// 이용권은 월별 막대라서 1개월 대신 12개월을 고를 수 있습니다. 0은 전체입니다.
+const LIFE_TREND_PERIODS = { measurement: [1, 3, 6, 0], counter: [3, 6, 12, 0] };
+window.lifeTrendMonths = { measurement: 6, counter: 6 };
+window.lifeTrendCharts = [];
+
+window.setLifeTrendMonths = (kind, months) => {
+    window.lifeTrendMonths[kind] = months;
     window.renderLifeTrend();
 };
 
-window.renderLifeTrend = () => {
+// 최근 90일의 사용 속도로 이용권이 몇 주 남았는지 어림합니다. 기록이 적으면 null입니다.
+const lifeCounterWeeksLeft = (records, todayNumber) => {
+    const daysAgo = (record) => todayNumber - tickerDayNumber(record.Date);
+    const past = lifeSortAscending(records).filter((record) => daysAgo(record) >= 0);
+    const remaining = tickerSum(past, (record) => record.Value);
+    const recent = past.filter((record) => Number(record.Value) < 0 && daysAgo(record) < 90);
+    const span = past.length ? Math.min(90, daysAgo(past[0]) + 1) : 0;
+    if (remaining <= 2 || recent.length < 3 || span < 14) return null;
+    const perDay = -tickerSum(recent, (record) => record.Value) / span;
+    return Math.round(remaining / perDay / 7) || null;
+};
+
+// 기록의 최고·최저를 감싸는 보기 좋은 눈금을 만듭니다.
+// 작은 변화가 지나치게 커 보이지 않도록 범위는 값의 3%보다 좁아지지 않습니다.
+const lifeTrendScale = (values) => {
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    const span = Math.max(high - low, Math.abs(high) * 0.03, 0.1);
+    const middle = (low + high) / 2;
+    const rough = span / 3;
+    const unit = 10 ** Math.floor(Math.log10(rough));
+    const step = [1, 2, 5, 10].map((size) => size * unit).find((size) => size >= rough * 0.999);
+    return {
+        min: Math.floor((middle - span / 2) / step + 1e-9) * step,
+        max: Math.ceil((middle + span / 2) / step - 1e-9) * step,
+        step,
+    };
+};
+
+const lifeTrendDate = (dayNumber, withYear = false) => {
+    const date = new Date(dayNumber * 86400000);
+    const day = `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
+    return withYear ? `${date.getUTCFullYear()}/${day}` : day;
+};
+
+const addLifeTrendCard = (container, header, chartHeight) => {
+    container.insertAdjacentHTML(
+        'beforeend',
+        `<div class="life-trend-card bg-white p-3 rounded-2xl shadow-sm border border-gray-100">${header}${
+            chartHeight ? `<div class="relative w-full" style="height:${chartHeight}px"><canvas></canvas></div>` : ''
+        }</div>`
+    );
+    return container.lastElementChild.querySelector('canvas');
+};
+
+// 측정 기록: 사람마다 자기 눈금과 첫 기록에서 시작하는 그래프를 하나씩 그립니다.
+const renderLifeMeasurementTrend = (container, type, records, months, todayNumber) => {
+    const unit = lifeEscape(type.Unit || '');
+    const from = months ? todayNumber - Math.round(months * 30.4) : -Infinity;
+    // 사람의 색은 기간을 바꿔도 그대로 두고, 이 기간에 기록이 없는 사람은 아래로 보냅니다.
+    const hasRecent = ({ list }) => list.some((record) => tickerDayNumber(record.Date) >= from);
+    const people = [...tickerGroup(records, lifePersonKey)]
+        .map(([person, list], index) => ({ person, list, color: LIFE_TREND_COLORS[index % LIFE_TREND_COLORS.length] }))
+        .sort((a, b) => hasRecent(b) - hasRecent(a));
+    let hasSmoothed = false;
+
+    people.forEach(({ person, list: personRecords, color }) => {
+        // 같은 날 여러 번 기록했으면 마지막 값을 씁니다.
+        const byDay = new Map();
+        personRecords.forEach((record) => {
+            const x = tickerDayNumber(record.Date);
+            const y = Number(record.Value);
+            if (Number.isFinite(x) && Number.isFinite(y)) byDay.set(x, y);
+        });
+        const all = [...byDay].map(([x, y]) => ({ x, y }));
+        if (!all.length) return;
+        const points = all.filter(({ x }) => x >= from);
+        const last = all[all.length - 1];
+        const name = `<p class="flex items-center gap-1.5 text-xs font-bold text-gray-500"><span class="w-2 h-2 rounded-full shrink-0" style="background:${color}"></span><span class="truncate">${lifeEscape(person)}</span></p>`;
+        const value = `<span class="text-lg font-black text-gray-800">${lifeFormatValue(last.y)}${unit}</span>`;
+
+        if (!points.length) {
+            addLifeTrendCard(
+                container,
+                `${name}<p class="leading-6">${value} <span class="text-[11px] font-medium text-gray-500">${lifeTrendDate(last.x, true)} 이후 기록이 없어요</span></p>`
+            );
+            return;
+        }
+
+        const first = points[0];
+        const values = points.map(({ y }) => y);
+        const isLong = last.x - first.x > 300;
+        const change = last.y - first.y;
+        const sign = change > 0 ? '+' : change < 0 ? '−' : '±';
+        const changeText = points.length > 1
+            ? `${lifeTrendDate(first.x, isLong)}보다 ${sign}${lifeFormatValue(Math.abs(change))}${unit}`
+            : `${lifeTrendDate(first.x)} 첫 기록`;
+        const range = points.length > 1
+            ? `<p class="shrink-0 text-right text-[10px] leading-4 text-gray-500">최고 ${lifeFormatValue(Math.max(...values))}<br>최저 ${lifeFormatValue(Math.min(...values))}</p>`
+            : '';
+        // 기록이 적으면 평균을 내지 않고 실제 값을 그대로 잇습니다.
+        const isSmoothed = points.length >= 5;
+        hasSmoothed ||= isSmoothed;
+        const flow = points.map(({ x, y }) => {
+            if (!isSmoothed) return { x, y };
+            const near = points.filter((point) => Math.abs(point.x - x) <= 10);
+            return { x, y: tickerSum(near, (point) => point.y) / near.length };
+        });
+
+        const canvas = addLifeTrendCard(
+            container,
+            `<div class="flex items-end justify-between gap-2 mb-2"><div class="min-w-0">${name}<p class="leading-6">${value} <span class="text-[11px] font-bold text-gray-500">${changeText}</span></p></div>${range}</div>`,
+            130
+        );
+        const scale = lifeTrendScale(values);
+        const end = Math.max(todayNumber, last.x, first.x + 6);
+        window.lifeTrendCharts.push(
+            new Chart(canvas, {
+                type: 'line',
+                data: {
+                    datasets: [
+                        { label: '평균', data: flow, borderColor: color, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 0, cubicInterpolationMode: 'monotone' },
+                        { label: '기록', data: points, showLine: false, pointRadius: isSmoothed ? 2.5 : 4, pointHoverRadius: 5, borderWidth: 0, backgroundColor: isSmoothed ? `${color}99` : color, clip: false },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            displayColors: false,
+                            filter: (item) => isSmoothed || item.datasetIndex === 1,
+                            callbacks: {
+                                title: (items) => (items.length ? lifeTrendDate(items[0].parsed.x, true) : ''),
+                                label: (item) => `${item.dataset.label} ${lifeFormatValue(item.parsed.y)}${type.Unit || ''}`,
+                            },
+                        },
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            min: first.x,
+                            max: end,
+                            grid: { display: false },
+                            // 시작과 끝을 포함해 같은 간격으로 날짜를 적습니다.
+                            afterBuildTicks: (axis) => {
+                                axis.ticks = [0, 1, 2, 3].map((part) => ({ value: Math.round(first.x + ((end - first.x) * part) / 3) }));
+                            },
+                            ticks: {
+                                autoSkip: false,
+                                align: 'inner',
+                                maxRotation: 0,
+                                font: { size: 10 },
+                                color: LIFE_TREND_TEXT,
+                                callback: (day) => lifeTrendDate(day, end - first.x > 300).slice(end - first.x > 300 ? 2 : 0),
+                            },
+                        },
+                        y: {
+                            min: scale.min,
+                            max: scale.max,
+                            border: { display: false },
+                            grid: { color: LIFE_TREND_GRID },
+                            ticks: { stepSize: scale.step, font: { size: 10 }, color: LIFE_TREND_TEXT, callback: (tick) => lifeFormatValue(tick) },
+                        },
+                    },
+                },
+            })
+        );
+    });
+    if (hasSmoothed) {
+        container.insertAdjacentHTML(
+            'beforeend',
+            '<p class="px-1 pb-2 text-[10px] text-gray-500">점은 실제 기록, 선은 앞뒤 10일 기록의 평균이에요. 눈금은 사람마다 달라요.</p>'
+        );
+    }
+};
+
+// 이용권: 남은 횟수와 사람별 월 사용량
+const renderLifeCounterTrend = (container, type, records, months, today) => {
+    const unit = lifeEscape(type.Unit || '');
+    const todayNumber = tickerDayNumber(tickerDateKey(today));
+    const remaining = tickerSum(records, (record) => record.Value);
+    const used = records.filter((record) => Number(record.Value) < 0);
+    const weeks = lifeCounterWeeksLeft(records, todayNumber);
+    const last = used[used.length - 1];
+
+    const monthKeys = [];
+    const firstMonth = String(used[0]?.Date || '').slice(0, 7);
+    for (let offset = 0; used.length; offset--) {
+        const key = tickerDateKey(new Date(today.getFullYear(), today.getMonth() + offset, 1)).slice(0, 7);
+        if (months ? -offset >= months : key < firstMonth) break;
+        monthKeys.unshift(key);
+    }
+    // 사람의 색은 기간을 바꿔도 그대로입니다.
+    const people = [...new Set(used.map(lifePersonKey))].map((person, index) => ({
+        person,
+        color: LIFE_TREND_COLORS[index % LIFE_TREND_COLORS.length],
+        amounts: monthKeys.map((key) =>
+            -tickerSum(
+                used.filter((record) => lifePersonKey(record) === person && String(record.Date).startsWith(key)),
+                (record) => record.Value
+            )
+        ),
+    }));
+    const hasUsage = people.some(({ amounts }) => amounts.some((amount) => amount > 0));
+
+    const canvas = addLifeTrendCard(
+        container,
+        `<div class="flex items-end justify-between gap-2">
+            <div class="min-w-0">
+                <p class="text-xs font-bold text-gray-500">남은 횟수</p>
+                <p class="leading-6"><span class="text-lg font-black text-gray-800">${lifeFormatValue(remaining)}${unit}</span>${weeks ? ` <span class="text-[11px] font-bold text-gray-500">지금처럼 쓰면 약 ${weeks}주</span>` : ''}</p>
+            </div>
+            ${last ? `<p class="shrink-0 text-right text-[10px] leading-4 text-gray-500">마지막 사용<br>${lifeTrendDate(tickerDayNumber(last.Date))} ${lifeEscape(lifePersonKey(last))}</p>` : ''}
+        </div>
+        ${
+            hasUsage
+                ? `<div class="flex items-center justify-between gap-2 mt-3 mb-1 text-[10px] text-gray-500"><span class="font-bold shrink-0">월별 사용</span><span class="flex flex-wrap justify-end gap-x-2">${people
+                      .map(({ person, color }) => `<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-sm" style="background:${color}"></span>${lifeEscape(person)}</span>`)
+                      .join('')}</span></div>`
+                : `<p class="py-6 text-center text-xs text-gray-400">${used.length ? '이 기간에는 사용 기록이 없어요.' : '아직 사용 기록이 없어요.'}</p>`
+        }`,
+        hasUsage ? 160 : 0
+    );
+    if (!canvas) return;
+    window.lifeTrendCharts.push(
+        new Chart(canvas, {
+            type: 'bar',
+            data: {
+                labels: monthKeys.map((key) => (months ? `${Number(key.slice(5))}월` : `${key.slice(2, 4)}/${Number(key.slice(5))}`)),
+                datasets: people.map(({ person, color, amounts }) => ({ label: person, data: amounts, backgroundColor: color, borderRadius: 4, maxBarThickness: 26 })),
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        filter: (item) => item.parsed.y > 0,
+                        callbacks: { label: (item) => ` ${item.dataset.label} ${lifeFormatValue(item.parsed.y)}${type.Unit || ''}` },
+                    },
+                },
+                scales: {
+                    x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, font: { size: 10 }, color: LIFE_TREND_TEXT } },
+                    y: {
+                        stacked: true,
+                        beginAtZero: true,
+                        border: { display: false },
+                        grid: { color: LIFE_TREND_GRID },
+                        ticks: { maxTicksLimit: 5, precision: 0, font: { size: 10 }, color: LIFE_TREND_TEXT },
+                    },
+                },
+            },
+        })
+    );
+};
+
+window.renderLifeTrend = (today = new Date()) => {
     const typeSelect = document.getElementById('life-trend-type-select');
-    const canvas = document.getElementById('life-trend-chart');
-    const empty = document.getElementById('life-trend-empty');
-    const summary = document.getElementById('life-trend-summary');
-    if (!typeSelect || !canvas || !empty || !summary) return;
+    const periods = document.getElementById('life-trend-periods');
+    const container = document.getElementById('life-trend-charts');
+    if (!typeSelect || !periods || !container) return;
 
     const activeTypes = window.lifeTypes.filter(lifeIsActive);
     const selectedTypeId = typeSelect.value;
@@ -234,130 +487,38 @@ window.renderLifeTrend = () => {
         .join('');
     if (activeTypes.some((type) => String(type.ID) === selectedTypeId)) typeSelect.value = selectedTypeId;
     const type = activeTypes.find((item) => String(item.ID) === typeSelect.value) || activeTypes[0];
-    summary.onclick = (event) => {
-        const card = event.target.closest('[data-life-person]');
-        if (card) window.toggleLifeTrendPerson(card.dataset.lifePerson);
-    };
 
-    if (window.lifeTrendChart) {
-        window.lifeTrendChart.destroy();
-        window.lifeTrendChart = null;
-    }
-    summary.innerHTML = '';
-    if (!type) {
-        canvas.classList.add('hidden');
-        empty.classList.remove('hidden');
-        empty.textContent = '먼저 기록 종류를 추가해 주세요.';
+    window.lifeTrendCharts.forEach((chart) => chart.destroy());
+    window.lifeTrendCharts = [];
+    container.innerHTML = '';
+    periods.innerHTML = '';
+
+    const records = type
+        ? lifeSortAscending(window.lifeRecords.filter((record) => String(record.TypeID) === String(type.ID)))
+        : [];
+    const message = !type
+        ? '먼저 기록 종류를 추가해 주세요.'
+        : !records.length
+          ? '표시할 기록이 아직 없습니다.'
+          : typeof Chart !== 'function'
+            ? '그래프를 불러올 수 없습니다.'
+            : '';
+    periods.classList.toggle('hidden', Boolean(message));
+    if (message) {
+        addLifeTrendCard(container, `<p class="text-center text-gray-400 text-xs py-12">${message}</p>`);
         return;
     }
 
-    const records = lifeSortAscending(
-        window.lifeRecords.filter((record) => String(record.TypeID) === String(type.ID))
-    );
-    if (!records.length) {
-        canvas.classList.add('hidden');
-        empty.classList.remove('hidden');
-        empty.textContent = '표시할 기록이 아직 없습니다.';
-        return;
-    }
-
-    canvas.classList.remove('hidden');
-    empty.classList.add('hidden');
-    const isCounter = String(type.Kind).toLowerCase() === 'counter';
-    const people = isCounter ? ['가족 전체'] : [...new Set(records.map(lifePersonKey))];
-    const colors = ['#d97706', '#0f766e', '#e11d48', '#7c3aed', '#2563eb'];
-    if (
-        window.lifeTrendSelectedPerson &&
-        (window.lifeTrendSelectedPerson.typeId !== String(type.ID) || !people.includes(window.lifeTrendSelectedPerson.person))
-    ) {
-        window.lifeTrendSelectedPerson = null;
-    }
-    const selectedPerson = window.lifeTrendSelectedPerson?.typeId === String(type.ID)
-        ? window.lifeTrendSelectedPerson.person
-        : null;
-    // 한 사람만 볼 때는 가로축도 그 사람이 기록한 날짜로만 구성해 첫 기록부터 시작합니다.
-    const axisRecords = selectedPerson && !isCounter
-        ? records.filter((record) => lifePersonKey(record) === selectedPerson)
-        : records;
-    const dateLabels = [...new Set(axisRecords.map((record) => String(record.Date || '').slice(0, 10)))].filter(Boolean);
-    const valueByPersonAndDate = new Map(people.map((person) => [person, new Map()]));
-    const latestValues = new Map();
-
-    if (isCounter) {
-        let balance = 0;
-        records.forEach((record) => {
-            const date = String(record.Date).slice(0, 10);
-            balance += Number(record.Value) || 0;
-            valueByPersonAndDate.get('가족 전체').set(date, balance);
-        });
-        latestValues.set('가족 전체', balance);
-    } else {
-        records.forEach((record) => {
-            const person = lifePersonKey(record);
-            const date = String(record.Date).slice(0, 10);
-            const value = Number(record.Value);
-            valueByPersonAndDate.get(person).set(date, value);
-            latestValues.set(person, value);
-        });
-    }
-
-    summary.innerHTML = [...latestValues.entries()]
-        .map(([person, value], index) => {
-            const color = colors[index % colors.length];
-            const isSelected = window.lifeTrendSelectedPerson?.typeId === String(type.ID) &&
-                window.lifeTrendSelectedPerson.person === person;
-            return `<button type="button" data-life-person="${lifeEscape(person)}" aria-pressed="${isSelected}" class="inline-flex items-center gap-1.5 bg-white border rounded-lg px-2.5 py-1.5 mr-1.5 mb-1.5 text-[10px] transition shadow-sm ${isSelected ? 'ring-1' : 'border-gray-100 hover:border-gray-300'}" style="${isSelected ? `border-color:${color};--tw-ring-color:${color}` : ''}" title="${lifeEscape(person)} 그래프 ${isSelected ? '선택됨' : '보기'}">
-                <span class="w-2 h-2 rounded-full shrink-0" style="background:${color}"></span>
-                <span class="font-bold text-gray-500">${lifeEscape(person)}</span>
-                <span class="font-black" style="color:${color}">${lifeFormatValue(value)}${lifeEscape(type.Unit)}</span>
-            </button>`;
-        })
+    const kind = String(type.Kind).toLowerCase() === 'counter' ? 'counter' : 'measurement';
+    const months = window.lifeTrendMonths[kind];
+    periods.innerHTML = LIFE_TREND_PERIODS[kind]
+        .map(
+            (period) =>
+                `<button type="button" onclick="setLifeTrendMonths('${kind}', ${period})" aria-pressed="${period === months}" class="flex-1 rounded-md py-1.5 ${period === months ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-400'}">${period ? `${period}개월` : '전체'}</button>`
+        )
         .join('');
-
-    if (typeof Chart !== 'function') {
-        canvas.classList.add('hidden');
-        empty.textContent = '그래프를 불러올 수 없습니다.';
-        empty.classList.remove('hidden');
-        return;
-    }
-
-    window.lifeTrendChart = new Chart(canvas, {
-        type: 'line',
-        data: {
-            labels: dateLabels,
-            datasets: people
-                .filter((person) => !selectedPerson || person === selectedPerson)
-                .map((person) => ({
-                label: person,
-                data: dateLabels.map((date) => valueByPersonAndDate.get(person).get(date) ?? null),
-                borderColor: colors[people.indexOf(person) % colors.length],
-                backgroundColor: colors[people.indexOf(person) % colors.length],
-                pointRadius: 3,
-                pointHoverRadius: 5,
-                stepped: isCounter ? 'after' : false,
-                tension: isCounter ? 0 : 0.25,
-                spanGaps: true,
-            })),
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: 'nearest', intersect: false },
-            plugins: {
-                legend: { display: !selectedPerson && people.length > 1, position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } },
-                tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${lifeFormatValue(context.parsed.y)}${type.Unit}` } },
-            },
-            scales: {
-                x: { grid: { display: false }, ticks: { maxTicksLimit: 7, maxRotation: 0, font: { size: 9 } } },
-                y: {
-                    ticks: {
-                        font: { size: 9 },
-                        callback: (value) => `${lifeFormatValue(value)}${type.Unit}`,
-                    },
-                },
-            },
-        },
-    });
+    if (kind === 'counter') renderLifeCounterTrend(container, type, records, months, today);
+    else renderLifeMeasurementTrend(container, type, records, months, tickerDayNumber(tickerDateKey(today)));
 };
 
 window.openLifeRecordModal = (id = null) => {
