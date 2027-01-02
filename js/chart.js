@@ -396,7 +396,88 @@ window.renderCumulativeChart = (canvas, year, month) => {
 };
 
 // ==========================================
-// 1. 통계 화면 메인 렌더링 (카테고리 목록 / 누적 선형 차트 / 카드 정산)
+// 카드별 결제액: 줄을 누르면 해당 카드의 결제 내역이 열립니다. 표시한 카드의 합계를 돌려줍니다.
+// ==========================================
+window.renderCardStats = (year, month) => {
+    const container = document.getElementById('card-stats-container');
+    if (!container) return 0;
+
+    window.cardStatMode = window.cardStatMode || 'calendar';
+    const isBilling = window.cardStatMode === 'billing';
+    const dateKey = (date) =>
+        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const shortDate = (date) => `${date.getMonth() + 1}/${date.getDate()}`;
+    const monthStart = new Date(year, month, 1);
+    const monthEnd = new Date(year, month + 1, 0);
+    const prefix = dateKey(monthStart).slice(0, 7);
+
+    const paymentsByCard = new Map();
+    globalData.forEach((item) => {
+        if (item.Type !== 'expense' || !item.Date) return;
+        const { payMethod, discount } = parseMemo(item.Memo);
+        if (!paymentsByCard.has(payMethod)) paymentsByCard.set(payMethod, []);
+        paymentsByCard.get(payMethod).push({ date: item.Date.slice(0, 10), amount: Number(item.Amount) || 0, discount });
+    });
+
+    const cards = globalCards
+        .map((card) => {
+            const [name, closing] = card.Label.split('|');
+            const closingDay = Number.parseInt(closing, 10);
+            const isMonthEnd = !closingDay || closingDay >= 31;
+            // 기준일이 15일이면 지난달 16일부터 이번 달 15일까지입니다.
+            const usesClosingDay = isBilling && !isMonthEnd;
+            const start = usesClosingDay ? new Date(year, month - 1, closingDay + 1) : monthStart;
+            const end = usesClosingDay ? new Date(year, month, closingDay) : monthEnd;
+            const payments = (paymentsByCard.get(name) || []).filter(
+                ({ date }) => date >= dateKey(start) && date <= dateKey(end)
+            );
+            return {
+                name,
+                detail: [
+                    isBilling ? `기준 ${isMonthEnd ? '말일' : `${closingDay}일`}` : '',
+                    isBilling ? `${shortDate(start)}~${shortDate(end)}` : '',
+                    `${payments.length}건`,
+                ]
+                    .filter(Boolean)
+                    .join(' · '),
+                amount: payments.reduce((sum, payment) => sum + payment.amount, 0),
+                discount: payments.reduce((sum, payment) => sum + payment.discount, 0),
+            };
+        })
+        .filter((card) => card.amount > 0)
+        .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
+    const total = cards.reduce((sum, card) => sum + card.amount, 0);
+
+    const modeButton = (mode, label) =>
+        `<button type="button" onclick="setCardStatMode('${mode}')" aria-pressed="${window.cardStatMode === mode}" class="rounded-md px-2.5 py-1 ${window.cardStatMode === mode ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-400'}">${label}</button>`;
+    const rows = cards
+        .map(
+            (card) => `<button type="button" onclick="openCardDetailModal(${inlineArg(card.name)}, ${inlineArg(prefix)}, ${inlineArg(window.cardStatMode)})" class="category-stats-row category-stats-row--card">
+                <span class="category-stats-fill" style="width:${(card.amount / cards[0].amount) * 100}%" aria-hidden="true"></span>
+                <span class="flex-1 min-w-0 pl-1">
+                    <span class="block text-sm leading-[18px] font-bold text-gray-800 truncate">${escapeHTML(card.name)}</span>
+                    <span class="block text-[10px] leading-[14px] font-medium text-gray-500 truncate">${escapeHTML(card.detail)}</span>
+                </span>
+                <span class="shrink-0 text-right">
+                    <span class="block text-sm leading-[18px] font-bold text-gray-800">${formatMoney(card.amount)}</span>
+                    ${card.discount > 0 ? `<span class="block text-[10px] leading-[14px] font-medium text-blue-500">할인 ${formatMoney(card.discount)}</span>` : ''}
+                </span>
+                <span class="material-symbols-outlined text-[18px] text-gray-400 shrink-0" aria-hidden="true">chevron_right</span>
+            </button>`
+        )
+        .join('');
+
+    container.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-2 pl-1">
+            <p class="text-[10px] font-medium text-gray-500 min-w-0">${isBilling ? '카드마다 기준일까지 한 달' : `${shortDate(monthStart)}~${shortDate(monthEnd)} 결제`}</p>
+            <div class="flex shrink-0 bg-gray-100 p-0.5 rounded-lg text-[10px] font-bold">${modeButton('calendar', '1일~말일')}${modeButton('billing', '기준일')}</div>
+        </div>
+        ${rows || '<p class="py-6 text-center text-sm font-medium text-gray-400">이 기간에 결제한 카드 내역이 없습니다.</p>'}`;
+    return total;
+};
+
+// ==========================================
+// 1. 통계 화면 메인 렌더링 (카테고리 목록 / 누적 선형 차트 / 카드별 결제액)
 // ==========================================
 window.renderChart = function () {
     if (typeof updateMonthTitles === 'function') updateMonthTitles();
@@ -433,9 +514,10 @@ window.renderChart = function () {
     const btnInc = document.getElementById('btn-tab-income');
     const btnAnnualTrend = document.getElementById('btn-tab-annual-trend');
     const btnCum = document.getElementById('btn-tab-cum');
+    const btnCards = document.getElementById('btn-tab-cards');
 
-    const btnClassOn = 'bg-white text-gray-800 shadow-sm rounded-md px-3 py-1 transition-all';
-    const btnClassOff = 'text-gray-400 hover:text-gray-600 px-3 py-1 transition-all';
+    const btnClassOn = 'bg-white text-gray-800 shadow-sm rounded-md px-2 py-1 transition-all';
+    const btnClassOff = 'text-gray-400 hover:text-gray-600 px-2 py-1 transition-all';
 
     if (btnExp && btnInc && btnCum) {
         btnExp.className = mode === 'expense' ? btnClassOn : btnClassOff;
@@ -446,6 +528,10 @@ window.renderChart = function () {
         }
         btnCum.className = mode === 'cumulative' ? btnClassOn : btnClassOff;
         btnCum.classList.toggle('hidden', isAnnual);
+        if (btnCards) {
+            btnCards.className = mode === 'cards' ? btnClassOn : btnClassOff;
+            btnCards.classList.toggle('hidden', isAnnual);
+        }
     }
 
     const chartEl = document.getElementById('mainChart');
@@ -456,10 +542,11 @@ window.renderChart = function () {
     const existingChart = Chart.getChart(chartEl);
     if (existingChart) existingChart.destroy();
 
-    // 지출·수입은 카테고리 목록으로, 나머지는 그래프로 표시합니다.
+    // 지출·수입은 카테고리 목록, 카드는 카드 목록으로, 나머지는 그래프로 표시합니다.
     const isCategoryList = mode === 'expense' || mode === 'income';
     document.getElementById('category-stats-list')?.classList.toggle('hidden', !isCategoryList);
-    chartEl.parentElement.classList.toggle('hidden', isCategoryList);
+    document.getElementById('card-stats-container')?.classList.toggle('hidden', mode !== 'cards');
+    chartEl.parentElement.classList.toggle('hidden', isCategoryList || mode === 'cards');
     document.getElementById('cumulative-summary')?.classList.toggle('hidden', mode !== 'cumulative');
     document.getElementById('cumulative-note')?.classList.toggle('hidden', mode !== 'cumulative');
 
@@ -549,6 +636,14 @@ window.renderChart = function () {
         if (chartWrapper) chartWrapper.style.display = 'flex';
         if (noDataEl) noDataEl.classList.add('hidden');
         window.renderCumulativeChart(chartEl, targetY, targetM);
+    } else if (mode === 'cards') {
+        if (chartWrapper) chartWrapper.style.display = 'flex';
+        if (noDataEl) noDataEl.classList.add('hidden');
+        const cardTotal = window.renderCardStats(targetY, targetM);
+        if (totalAmountEl) {
+            totalAmountEl.innerHTML = `<span class="text-sm font-bold text-red-500 truncate">총 ${formatMoney(cardTotal)}</span>`;
+            totalAmountEl.className = 'flex-1 mb-1 flex justify-end items-center min-w-0 pl-2';
+        }
     } else {
         const isExpense = mode === 'expense';
         const periodPrefix = isAnnual ? `${targetY}-` : prefix;
@@ -589,144 +684,5 @@ window.renderChart = function () {
 
             window.renderCategoryList(totals, mode, periodPrefix, previous);
         }
-    }
-
-    // ==========================================
-    // 💳 하단 카드별 정산 리스트 렌더링
-    // ==========================================
-    try {
-        const container = document.getElementById('card-stats-container');
-        if (!container) return;
-        if (isAnnual) {
-            container.innerHTML = '';
-            container.classList.add('hidden');
-            return;
-        }
-        container.classList.remove('hidden');
-
-        window.cardStatMode = window.cardStatMode || 'calendar';
-        const isBilling = window.cardStatMode === 'billing';
-
-        const btnClassOn = 'bg-white text-gray-800 shadow-sm rounded-md px-2 py-1 transition-all';
-        const btnClassOff = 'text-gray-400 hover:text-gray-600 px-2 py-1 transition-all';
-
-        container.innerHTML = `
-            <div class="flex justify-between items-end mb-3 mt-6">
-                <h3 class="text-xs font-bold text-gray-500">카드별 결제액</h3>
-                <div class="flex bg-gray-100 p-0.5 rounded-lg text-[10px] font-bold">
-                    <button onclick="setCardStatMode('calendar')" class="${!isBilling ? btnClassOn : btnClassOff}">1일~말일</button>
-                    <button onclick="setCardStatMode('billing')" class="${isBilling ? btnClassOn : btnClassOff}">기준일</button>
-                </div>
-            </div>`;
-
-        const cardSums = {};
-        const cardDiscounts = {};
-
-        globalData.forEach((item) => {
-            if (item.Type !== 'expense') return;
-            const parsed =
-                typeof parseMemo === 'function'
-                    ? parseMemo(item.Memo)
-                    : { payMethod: item.Memo, discount: 0 };
-            const cardDef = globalCards.find((c) => c.Label.split('|')[0] === parsed.payMethod);
-            if (!cardDef) return;
-
-            const dayStr = cardDef.Label.split('|')[1] || '31';
-            const isEnd = dayStr === '말' || dayStr === '말일' || dayStr === '31';
-            let isTargetMonth = false;
-
-            if (isBilling) {
-                const d = new Date(item.Date);
-                let y = d.getFullYear(),
-                    m = d.getMonth();
-                if (!isEnd && d.getDate() > parseInt(dayStr)) {
-                    m++;
-                    if (m > 11) {
-                        m = 0;
-                        y++;
-                    }
-                }
-                if (`${y}-${String(m + 1).padStart(2, '0')}` === prefix) {
-                    isTargetMonth = true;
-                }
-            } else {
-                if (item.Date.startsWith(prefix)) {
-                    isTargetMonth = true;
-                }
-            }
-
-            if (isTargetMonth) {
-                cardSums[parsed.payMethod] =
-                    (cardSums[parsed.payMethod] || 0) + Number(item.Amount);
-                cardDiscounts[parsed.payMethod] =
-                    (cardDiscounts[parsed.payMethod] || 0) + (parsed.discount || 0);
-            }
-        });
-
-        const cardStatsList = [];
-
-        globalCards.forEach((card) => {
-            const [name, dayStr] = card.Label.split('|');
-            const isEnd = dayStr === '말' || dayStr === '말일' || dayStr === '31';
-
-            let start, end;
-            if (isBilling) {
-                if (isEnd) {
-                    start = new Date(targetY, targetM, 1);
-                    end = new Date(targetY, targetM + 1, 0);
-                } else {
-                    const closingDay = parseInt(dayStr);
-                    end = new Date(targetY, targetM, closingDay);
-                    start = new Date(targetY, targetM - 1, closingDay + 1);
-                }
-            } else {
-                start = new Date(targetY, targetM, 1);
-                end = new Date(targetY, targetM + 1, 0);
-            }
-
-            const displayDay = isBilling ? (isEnd ? '말일' : `${dayStr}일`) : '1일~말일';
-            const amount = cardSums[name] || 0;
-            const discount = cardDiscounts[name] || 0;
-
-            if (amount > 0) {
-                cardStatsList.push({ name, displayDay, start, end, amount, discount });
-            }
-        });
-
-        cardStatsList.sort((a, b) => {
-            if (b.amount !== a.amount) return b.amount - a.amount;
-            return a.name.localeCompare(b.name);
-        });
-
-        cardStatsList.forEach((stat) => {
-            container.insertAdjacentHTML(
-                'beforeend',
-                `<div onclick="if(typeof openCardDetailModal === 'function') openCardDetailModal(${inlineArg(stat.name)}, ${inlineArg(prefix)}, ${inlineArg(window.cardStatMode)})" class="bg-gray-50 px-3 py-2 rounded-xl border border-gray-100 mb-2 shadow-sm cursor-pointer hover:bg-gray-200 active:scale-[0.99] transition flex justify-between items-center">
-                    <div class="flex-1 min-w-0">
-                        <div class="flex items-center mb-1">
-                            <span class="text-sm font-extrabold text-gray-800 leading-none truncate">${escapeHTML(stat.name)}</span>
-                            <span class="text-[10px] text-indigo-500 font-bold ml-1 shrink-0">기준: ${escapeHTML(stat.displayDay)}</span>
-                        </div>
-                        <div class="text-[10px] text-gray-400 flex items-center gap-1">
-                            <span class="material-symbols-outlined text-[12px]">calendar_today</span>
-                            ${stat.start.toLocaleDateString()} ~ ${stat.end.toLocaleDateString()}
-                        </div>
-                    </div>
-                    <div class="text-right shrink-0 ml-3">
-                        <p class="text-sm font-black text-gray-900 leading-none">${typeof formatMoney === 'function' ? formatMoney(stat.amount) : stat.amount.toLocaleString()}</p>
-                        ${stat.discount > 0 ? `<p class="text-[10px] text-blue-500 mt-1 font-bold tracking-tight">할인 ${typeof formatMoney === 'function' ? formatMoney(stat.discount) : stat.discount.toLocaleString()}</p>` : ''}
-                    </div>
-                </div>`
-            );
-        });
-
-        if (cardStatsList.length === 0) {
-            container.insertAdjacentHTML(
-                'beforeend',
-                '<p class="text-center text-gray-400 text-sm py-4 font-medium">이번달 정산될 카드 내역이 없습니다.</p>'
-            );
-        }
-    } catch (e) {
-        console.error('카드 리스트 렌더링 중 에러 발생:', e);
     }
 };

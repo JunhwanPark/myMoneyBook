@@ -1045,8 +1045,20 @@ html.dark-mode .category-stats-marker {
     background: #cbd5e1;
 }
 
+.category-stats-row--card {
+    min-height: 44px;
+}
+
+.category-stats-row--card .category-stats-fill {
+    background: color-mix(in srgb, var(--theme-color) 12%, transparent);
+}
+
 html.dark-mode .category-stats-fill {
     background: rgba(251, 113, 133, 0.2);
+}
+
+html.dark-mode .category-stats-row--card .category-stats-fill {
+    background: color-mix(in srgb, var(--theme-color) 38%, transparent);
 }
 
 html.dark-mode .category-stats-row--income .category-stats-fill {

@@ -240,6 +240,7 @@
             check('카테고리 선택지에 이름이 그대로 보인다', [...el('input-category').options].some((o) => o.text === TRICKY));
 
             switchTab('stats', '통계', el('nav-btn-stats'));
+            setChartMode('cards');
             el('card-stats-container').querySelector('[onclick*="openCardDetailModal"]').click();
             check(
                 '카드 통계에서 상세 내역이 열린다',
@@ -568,6 +569,31 @@
             check('누적추이: 수입을 함께 표시한다', Chart.getChart(el('mainChart')).data.datasets.length === 4 && el('cumulative-note').textContent.includes('수입'));
             toggleCumIncome(false);
             globalData = beforeForecast;
+
+            // ---------- 카드별 결제액 ----------
+            const beforeCards = [globalData, globalCards];
+            globalCards = [{ Label: '가카드|15' }, { Label: '나카드|말일' }, { Label: '안쓴카드|10' }];
+            const payment = (Date, Amount, card, discount = 0) => ({ ID: Date + card, Date, Type: 'expense', Category: 'a', Amount, Memo: `결제\nPAY:${card}\nDISC:${discount}\n` });
+            globalData = [
+                payment('2026-11-15', 1, '가카드'), payment('2026-11-16', 1000, '가카드'), payment('2026-12-15', 2000, '가카드', 300),
+                payment('2026-12-16', 40000, '가카드'), payment('2026-12-31', 5000, '나카드'), payment('2026-12-31', 700, '현금'),
+            ];
+            currentDisplayDate = new Date(2026, 11, 1);
+            setCardStatMode('calendar');
+            setChartMode('cards');
+            const cardRows = () => [...el('card-stats-container').querySelectorAll('.category-stats-row')].map((row) => row.textContent.replace(/\s+/g, ' '));
+            check('카드 탭: 1일~말일 합계와 할인을 표시한다', cardRows().length === 2 && cardRows()[0].includes('42,000원') && cardRows()[0].includes('할인 300원') && el('chart-total-amount').textContent.includes('47,000원'), cardRows());
+            setCardStatMode('billing');
+            check('카드 탭: 기준일로 기간을 나눈다', cardRows()[0].includes('나카드') && cardRows()[1].includes('3,000원') && cardRows()[1].includes('11/16~12/15'), cardRows());
+            setCardStatMode('calendar');
+            setChartMode('expense');
+            check('카드 목록은 카드 탭에서만 보인다', isHidden('card-stats-container') && !isHidden('category-stats-list'));
+            setChartMode('cards');
+            setStatsPeriod('year');
+            check('연간에는 카드 탭이 없다', isHidden('btn-tab-cards') && isHidden('card-stats-container'));
+            setStatsPeriod('month');
+            check('월별로 돌아오면 카드 탭이 다시 열린다', !isHidden('card-stats-container'));
+            [globalData, globalCards] = beforeCards;
 
             // ---------- 카테고리별 통계 목록 ----------
             const savedCategories = globalCategories;

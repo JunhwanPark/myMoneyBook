@@ -344,30 +344,37 @@
                                 <button
                                     id="btn-tab-expense"
                                     onclick="setChartMode('expense')"
-                                    class="bg-white text-gray-800 shadow-sm rounded-md px-3 py-1 transition-all"
+                                    class="bg-white text-gray-800 shadow-sm rounded-md px-2 py-1 transition-all"
                                 >
                                     지출
                                 </button>
                                 <button
                                     id="btn-tab-income"
                                     onclick="setChartMode('income')"
-                                    class="text-gray-400 hover:text-gray-600 px-3 py-1 transition-all"
+                                    class="text-gray-400 hover:text-gray-600 px-2 py-1 transition-all"
                                 >
                                     수입
                                 </button>
                                 <button
                                     id="btn-tab-annual-trend"
                                     onclick="setChartMode('annualTrend')"
-                                    class="hidden text-gray-400 hover:text-gray-600 px-3 py-1 transition-all"
+                                    class="hidden text-gray-400 hover:text-gray-600 px-2 py-1 transition-all"
                                 >
                                     월별추이
                                 </button>
                                 <button
                                     id="btn-tab-cum"
                                     onclick="setChartMode('cumulative')"
-                                    class="text-gray-400 hover:text-gray-600 px-3 py-1 transition-all"
+                                    class="text-gray-400 hover:text-gray-600 px-2 py-1 transition-all"
                                 >
                                     누적추이
+                                </button>
+                                <button
+                                    id="btn-tab-cards"
+                                    onclick="setChartMode('cards')"
+                                    class="text-gray-400 hover:text-gray-600 px-2 py-1 transition-all"
+                                >
+                                    카드
                                 </button>
                             </div>
                             <span id="chart-total-amount" class="text-sm font-bold text-red-500"
@@ -379,6 +386,7 @@
                             class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col items-center"
                         >
                             <div id="category-stats-list" class="hidden w-full min-w-0"></div>
+                            <div id="card-stats-container" class="hidden w-full min-w-0"></div>
                             <div id="cumulative-summary" class="hidden grid gap-2 w-full mb-2"></div>
                             <div class="relative w-full h-[220px]">
                                 <canvas id="mainChart"></canvas>
@@ -389,8 +397,6 @@
                             내역이 없습니다.
                         </p>
                     </div>
-
-                    <div id="card-stats-container" class="space-y-3"></div>
                 </section>
 
                 <section id="view-assets" class="tab-content">
