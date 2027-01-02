@@ -376,12 +376,14 @@
                         </div>
                         <div
                             id="chart-wrapper"
-                            class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex justify-center"
+                            class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col items-center"
                         >
                             <div id="category-stats-list" class="hidden w-full min-w-0"></div>
+                            <div id="cumulative-summary" class="hidden grid gap-2 w-full mb-2"></div>
                             <div class="relative w-full h-[220px]">
                                 <canvas id="mainChart"></canvas>
                             </div>
+                            <div id="cumulative-note" class="hidden w-full mt-2 space-y-1 text-[10px] leading-4 text-gray-500"></div>
                         </div>
                         <p id="no-chart-data" class="text-center text-gray-400 mt-2 text-xs hidden">
                             내역이 없습니다.

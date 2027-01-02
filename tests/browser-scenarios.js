@@ -427,7 +427,7 @@
             const ledger = getLedgerTickerInsights(new Date(2026, 11, 10));
             check('전광판: 같은 기간끼리 지출을 비교한다', ledger.trend === 'less' && has(ledger, '이번 달 지출 25,000원') && has(ledger, '15,000원</span> 덜 썼어요'), show(ledger));
             check('전광판: 매달 나가는 지출을 미리 알린다', has(ledger, '관리비 52,000원(12/13쯤)') && !has(ledger, '미래 지출'), show(ledger));
-            check('전광판: 월말 예상에 지난달 남은 기간을 쓴다', has(ledger, '약 107,000원') && has(ledger, '하루 4,619원까지'), show(ledger));
+            check('전광판: 월말 예상에 지난달 남은 기간과 예정 지출을 쓴다', has(ledger, '지난달처럼 쓰면 이번 달은 약 176,999원') && has(ledger, '하루 4,619원까지'), show(ledger));
             check('전광판: 수입에서 남은 금액을 보여준다', has(ledger, '75,000원(75%)'), show(ledger));
             globalData = [entry('2026-12-10', 15000, '외식')];
             check('전광판: 비교할 지난달 지출이 없으면 경고색을 쓰지 않는다', getLedgerTickerInsights(new Date(2026, 11, 10)).trend === 'same');
@@ -542,6 +542,32 @@
             for (const mode of ['expense', 'income', 'cumulative']) setChartMode(mode);
             switchTab('stats', '통계', el('nav-btn-stats'));
             check('통계 차트가 표시된다', Chart.getChart(el('mainChart')) && isHidden('category-stats-list'));
+
+            // ---------- 누적추이와 월말 예상 ----------
+            const beforeForecast = globalData;
+            const paid = (Date, Amount, name) => ({ ID: Date + name, Date, Type: 'expense', Category: 'a', Amount, Memo: memo(name) });
+            globalData = [
+                // 석 달 모두 3일 관리비, 25일 학원비. 10월에만 큰 지출이 한 번 있음
+                ...['2026-09', '2026-10', '2026-11'].flatMap((month) => [paid(`${month}-03`, 300000, '관리비'), paid(`${month}-25`, 200000, '학원'), paid(`${month}-15`, 10000, '장보기'), paid(`${month}-16`, 10000, '장보기')]),
+                paid('2026-10-20', 5000000, '냉장고'),
+                paid('2026-12-03', 300000, '관리비'),
+            ];
+            const forecastAt = (day) => forecastMonthExpense(new Date(2026, 11, day));
+            check('월말 예상: 월초 관리비를 매일 쓰는 것으로 계산하지 않는다', Math.round(forecastAt(5).total) === 520000, forecastAt(5).total);
+            check('월말 예상: 특정 날짜의 지출이 그 날짜에 반영된다', forecastAt(5).cumulative[31] - forecastAt(5).cumulative[14] > 219999 && forecastAt(5).cumulative[14] === 300000);
+            globalData.push(paid('2026-12-28', 210000, '학원'));
+            check('월말 예상: 미리 입력한 지출을 두 번 더하지 않는다', Math.round(forecastAt(5).total) === 530000, forecastAt(5).total);
+            globalData = [paid('2026-12-02', 10000, '커피')];
+            check('월말 예상: 지난 기록이 없으면 하루 평균을 쓴다', Math.round(forecastAt(10).total) === 31000 && forecastAt(10).months === 0);
+            check('월말 예상: 말일에는 예상하지 않는다', forecastAt(31) === null);
+            globalData = [paid('2026-01-10', 1000, '가'), paid('2026-01-31', 5000, '나'), paid('2026-02-01', 2000, '다')];
+            currentDisplayDate = new Date(2026, 1, 1);
+            setChartMode('cumulative');
+            check('누적추이: 짧은 달에서도 지난달 총액이 줄지 않는다', Chart.getChart(el('mainChart')).data.datasets[1].data.at(-1) === 6000 && el('cumulative-summary').textContent.includes('6,000원'));
+            toggleCumIncome(true);
+            check('누적추이: 수입을 함께 표시한다', Chart.getChart(el('mainChart')).data.datasets.length === 4 && el('cumulative-note').textContent.includes('수입'));
+            toggleCumIncome(false);
+            globalData = beforeForecast;
 
             // ---------- 카테고리별 통계 목록 ----------
             const savedCategories = globalCategories;

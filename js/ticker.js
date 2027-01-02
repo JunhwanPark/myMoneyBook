@@ -130,13 +130,12 @@ window.getLedgerTickerInsights = (today = new Date()) => {
         );
     }
 
-    // 4. 남은 기간 예상: 월세처럼 월초에 몰린 지출이 부풀려지지 않도록 지난달 남은 기간의 지출을 더합니다.
+    // 4. 남은 기간 예상 (누적추이 그래프와 같은 계산)
     const daysLeft = daysInMonth - day;
     if (previousTotal > 0 && currentTotal > 0 && daysLeft > 0) {
-        const previousRest = previousTotal - previousSoFarTotal;
-        items.push(
-            `🔮 남은 기간을 지난달처럼 쓰면 이번 달은 약 ${money(currentTotal + previousRest)}이 돼요 (지난달 ${money(previousTotal)}).`
-        );
+        const forecast = forecastMonthExpense(today);
+        const basis = forecast.months > 1 ? `남은 기간을 최근 ${forecast.months}개월처럼 쓰면` : forecast.months ? '남은 기간을 지난달처럼 쓰면' : '지금 속도라면';
+        items.push(`🔮 ${basis} 이번 달은 약 ${money(forecast.total)}이 돼요 (지난달 ${money(previousTotal)}).`);
         const room = previousTotal - currentTotal;
         items.push(
             room > 0

@@ -127,6 +127,275 @@ window.renderCategoryList = (totals, type, prefix, previous = null) => {
 };
 
 // ==========================================
+// 이번 달 월말 지출 예상
+// 오늘까지 쓴 금액에, 최근 석 달이 같은 날짜 이후에 쓴 금액(중앙값)과 미리 입력한 지출을 더합니다.
+// 관리비처럼 특정 날짜에 나가는 돈이 그 날짜에 반영되고, 어쩌다 한 번 큰돈을 쓴 달에 끌려가지 않습니다.
+// ==========================================
+window.forecastMonthExpense = (today = new Date()) => {
+    const year = today.getFullYear();
+    const month = today.getMonth();
+    const day = today.getDate();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    if (day >= daysInMonth) return null;
+
+    const monthKey = (offset) => {
+        const date = new Date(year, month + offset, 1);
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    };
+    const expenses = (globalData || [])
+        .filter((item) => item.Type === 'expense' && item.Date)
+        .map((item) => ({
+            date: String(item.Date).slice(0, 10),
+            day: Number(String(item.Date).slice(8, 10)),
+            amount: Number(item.Amount) || 0,
+            key: `${item.Category}|${parseMemo(item.Memo).itemName.trim()}`,
+        }));
+    const sum = (list) => list.reduce((total, item) => total + item.amount, 0);
+    const current = expenses.filter((item) => item.date.startsWith(monthKey(0)));
+    const spent = sum(current.filter((item) => item.day <= day));
+    const planned = current.filter((item) => item.day > day);
+
+    const firstDate = expenses.reduce((first, item) => (item.date < first ? item.date : first), '9999');
+    const currentKeys = new Set(current.map((item) => item.key));
+    const history = [-1, -2, -3]
+        .map(monthKey)
+        .filter((key) => firstDate <= `${key}-${String(day).padStart(2, '0')}`)
+        .map((key) => expenses.filter((item) => item.date.startsWith(key)))
+        .filter((list) => list.length)
+        .map((list) =>
+            list.filter((item) => {
+                if (item.day <= day) return false;
+                // 한 달에 한 번 나가는 돈을 이번 달에 이미 냈거나 미리 입력했다면 다시 더하지 않습니다.
+                const isMonthly = list.filter((other) => other.key === item.key).length === 1;
+                return !(isMonthly && currentKeys.has(item.key));
+            })
+        );
+    if (!history.length && spent <= 0 && !planned.length) return null;
+
+    const daily = new Array(daysInMonth + 1).fill(0);
+    if (history.length) {
+        const totals = history.map(sum).sort((a, b) => a - b);
+        const middle = Math.floor(totals.length / 2);
+        const typical = totals.length % 2 ? totals[middle] : (totals[middle - 1] + totals[middle]) / 2;
+        const all = history.flat();
+        const allTotal = sum(all);
+        if (typical > 0 && allTotal > 0) {
+            all.forEach((item) => {
+                daily[Math.min(item.day, daysInMonth)] += (item.amount * typical) / allTotal;
+            });
+        }
+    } else {
+        // 비교할 지난 기록이 없으면 지금까지의 하루 평균을 씁니다.
+        for (let date = day + 1; date <= daysInMonth; date++) daily[date] = spent / day;
+    }
+    planned.forEach((item) => (daily[item.day] += item.amount));
+
+    // cumulative[날짜] = 그날까지의 예상 누적액 (오늘부터 말일까지)
+    const cumulative = new Array(daysInMonth + 1).fill(null);
+    cumulative[day] = spent;
+    for (let date = day + 1; date <= daysInMonth; date++) cumulative[date] = cumulative[date - 1] + daily[date];
+    return { total: cumulative[daysInMonth], cumulative, months: history.length };
+};
+
+// ==========================================
+// 누적추이: 이번 달과 지난달의 날짜별 누적액, 월말 예상
+// ==========================================
+window.renderCumulativeChart = (canvas, year, month) => {
+    const today = new Date();
+    const isCurrentMonth = year === today.getFullYear() && month === today.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const lastDay = isCurrentMonth ? today.getDate() : daysInMonth;
+    const keyOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    const previousDate = new Date(year, month - 1, 1);
+    const monthName = `${month + 1}월`;
+    const previousName = `${previousDate.getMonth() + 1}월`;
+
+    // 지난달이 더 길면 남는 날짜의 금액을 마지막 칸에 더해 총액이 줄지 않게 합니다.
+    const accumulate = (type, key, until) => {
+        const daily = new Array(daysInMonth).fill(0);
+        globalData.forEach((item) => {
+            if (item.Type !== type || !item.Date?.startsWith(key)) return;
+            const day = Number(item.Date.slice(8, 10));
+            if (day <= until) daily[Math.min(day, daysInMonth) - 1] += Number(item.Amount) || 0;
+        });
+        let total = 0;
+        return daily.map((amount, index) => {
+            total += amount;
+            return index < until ? total : null;
+        });
+    };
+    const current = accumulate('expense', keyOf(new Date(year, month, 1)), lastDay);
+    const previous = accumulate('expense', keyOf(previousDate), 31);
+    const forecast = isCurrentMonth ? window.forecastMonthExpense(today) : null;
+
+    const spent = current[lastDay - 1];
+    const previousTotal = previous[daysInMonth - 1];
+    const previousSameDay = previous[lastDay - 1];
+    const money = (value) => formatMoney(currentCountry === 'KR' ? Math.round(value) : Math.round(value * 100) / 100);
+    const compact = (value) => `${currentCountry === 'CN' ? '¥' : ''}${formatCalendarAmount(value)}`;
+
+    // ----- 위쪽 요약 (선의 범례를 겸합니다) -----
+    const difference = (value, base, label) => {
+        if (!base) return '';
+        const gap = value - base;
+        if (Math.round(gap) === 0) return `${label}과 같음`;
+        return `${label}보다 <b class="whitespace-nowrap ${gap > 0 ? 'text-red-500' : 'text-emerald-600'}">${gap > 0 ? '+' : '−'}${compact(Math.abs(gap))}</b>`;
+    };
+    const tile = (line, label, value, detail) => `
+        <div class="min-w-0">
+            <p class="flex items-center gap-1 text-[10px] font-medium text-gray-500"><span class="cumulative-line cumulative-line--${line}" aria-hidden="true"></span>${label}</p>
+            <p class="cumulative-amount font-bold text-gray-800">${money(value)}</p>
+            <p class="text-[10px] leading-[14px] text-gray-500">${detail}</p>
+        </div>`;
+    const summary = document.getElementById('cumulative-summary');
+    if (summary) {
+        const tiles = [
+            tile('current', isCurrentMonth ? `${monthName} 오늘까지` : monthName, spent, difference(spent, isCurrentMonth ? previousSameDay : previousTotal, isCurrentMonth ? '같은 날' : previousName)),
+            tile('previous', `${previousName} 전체`, previousTotal, isCurrentMonth ? `${lastDay}일까지 ${compact(previousSameDay)}` : ''),
+        ];
+        if (forecast) tiles.push(tile('forecast', '월말 예상', forecast.total, difference(forecast.total, previousTotal, previousName)));
+        summary.style.gridTemplateColumns = `repeat(${tiles.length}, minmax(0, 1fr))`;
+        summary.innerHTML = tiles.join('');
+    }
+
+    const line = (label, data, color, options = {}) => ({
+        label,
+        data,
+        borderColor: color,
+        backgroundColor: 'transparent',
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        pointBackgroundColor: color,
+        // 누적액이 실제보다 아래나 위로 휘어 보이지 않게 합니다.
+        cubicInterpolationMode: 'monotone',
+        ...options,
+    });
+    const datasets = [
+        line(`${monthName} 지출`, current, '#ef4444', {
+            borderWidth: 3,
+            fill: true,
+            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            pointRadius: (context) => (isCurrentMonth && context.dataIndex === lastDay - 1 ? 4 : 0),
+        }),
+        line(`${previousName} 지출`, previous, '#9ca3af'),
+    ];
+    if (forecast) {
+        datasets.push(line('예상 지출', forecast.cumulative.slice(1), '#f87171', { borderDash: [5, 4] }));
+    }
+    let incomeNote = '';
+    if (window.showCumulativeIncome) {
+        const income = accumulate('income', keyOf(new Date(year, month, 1)), lastDay);
+        const previousIncome = accumulate('income', keyOf(previousDate), 31);
+        datasets.push(line(`${monthName} 수입`, income, '#3b82f6', { borderWidth: 2.5 }));
+        datasets.push(line(`${previousName} 수입`, previousIncome, '#93c5fd', { borderWidth: 1.5 }));
+        incomeNote = `<p class="flex flex-wrap items-center gap-x-3"><span class="inline-flex items-center gap-1"><span class="cumulative-line cumulative-line--income" aria-hidden="true"></span>${monthName} 수입 ${money(income[lastDay - 1])}</span><span class="inline-flex items-center gap-1"><span class="cumulative-line cumulative-line--previous-income" aria-hidden="true"></span>${previousName} 수입 ${money(previousIncome[daysInMonth - 1])}</span></p>`;
+    }
+    const note = document.getElementById('cumulative-note');
+    if (note) {
+        const basis = !forecast
+            ? ''
+            : forecast.months
+              ? `예상은 ${forecast.months === 1 ? '지난달' : `최근 ${forecast.months}개월`}의 ${lastDay + 1}일 이후 지출과 미리 입력한 지출로 계산해요.`
+              : '예상은 지금까지의 하루 평균으로 계산해요. 기록이 쌓이면 더 정확해져요.';
+        note.innerHTML = `${incomeNote}${basis ? `<p>${basis}</p>` : ''}`;
+    }
+
+    // 선 끝의 금액과 오늘 위치를 그래프 위에 직접 적습니다.
+    const annotations = {
+        id: 'cumulativeAnnotations',
+        afterDatasetsDraw: (chart) => {
+            const { ctx, chartArea, scales } = chart;
+            ctx.save();
+            ctx.font = "bold 10px 'Pretendard', sans-serif";
+            if (isCurrentMonth) {
+                const x = scales.x.getPixelForValue(lastDay - 1);
+                ctx.strokeStyle = 'rgba(156, 163, 175, 0.5)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([2, 3]);
+                ctx.beginPath();
+                ctx.moveTo(x, chartArea.top);
+                ctx.lineTo(x, chartArea.bottom);
+                ctx.stroke();
+                ctx.fillStyle = '#9ca3af';
+                ctx.textAlign = lastDay < 4 ? 'left' : lastDay > daysInMonth - 3 ? 'right' : 'center';
+                ctx.fillText('오늘', x, chartArea.top - 5);
+            }
+            const ends = [
+                { value: previousTotal, text: `${previousName} ${compact(previousTotal)}`, color: '#9ca3af' },
+                forecast
+                    ? { value: forecast.total, text: `예상 ${compact(forecast.total)}`, color: '#ef4444' }
+                    : !isCurrentMonth && { value: spent, text: `${monthName} ${compact(spent)}`, color: '#ef4444' },
+            ]
+                .filter((end) => end && end.value > 0)
+                .sort((a, b) => b.value - a.value)
+                .map((end) => ({ ...end, y: scales.y.getPixelForValue(end.value) }));
+            // 글자 둘레를 카드 배경색으로 칠해 선과 겹쳐도 읽히게 합니다.
+            ctx.textAlign = 'right';
+            ctx.setLineDash([]);
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = getComputedStyle(document.getElementById('chart-wrapper')).backgroundColor;
+            ends.forEach((end, index) => {
+                // 높은 선은 위에, 낮은 선은 아래에 적어 두 금액이 겹치지 않게 합니다.
+                const y = index === 0 ? end.y - 7 : Math.min(end.y + 15, chartArea.bottom - 4);
+                ctx.strokeText(end.text, chartArea.right, y);
+                ctx.fillStyle = end.color;
+                ctx.fillText(end.text, chartArea.right, y);
+            });
+            ctx.restore();
+        },
+    };
+
+    new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: { labels: Array.from({ length: daysInMonth }, (_, index) => index + 1), datasets },
+        plugins: [annotations],
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: { padding: { top: 18, right: 4 } },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                    titleFont: { size: 11 },
+                    bodyFont: { size: 11, weight: 'bold' },
+                    padding: 10,
+                    // 오늘은 실제 금액이 있으므로 같은 값인 예상은 뺍니다.
+                    filter: (item) =>
+                        item.parsed.y !== null && !(item.dataset.label === '예상 지출' && item.dataIndex === lastDay - 1),
+                    callbacks: {
+                        title: (items) => (items.length ? `${items[0].label}일까지 누적` : ''),
+                        label: (item) => ` ${item.dataset.label}: ${money(item.parsed.y)}`,
+                    },
+                },
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: {
+                        autoSkip: false,
+                        maxRotation: 0,
+                        font: { size: 10 },
+                        color: '#9ca3af',
+                        callback: (_, index) =>
+                            [1, 5, 10, 15, 20, 25, daysInMonth].includes(index + 1) ? index + 1 : '',
+                    },
+                },
+                y: {
+                    min: 0,
+                    border: { display: false },
+                    grid: { color: 'rgba(156, 163, 175, 0.15)' },
+                    ticks: { maxTicksLimit: 5, font: { size: 10 }, color: '#9ca3af', callback: (value) => compact(value) },
+                },
+            },
+        },
+    });
+};
+
+// ==========================================
 // 1. 통계 화면 메인 렌더링 (카테고리 목록 / 누적 선형 차트 / 카드 정산)
 // ==========================================
 window.renderChart = function () {
@@ -191,10 +460,10 @@ window.renderChart = function () {
     const isCategoryList = mode === 'expense' || mode === 'income';
     document.getElementById('category-stats-list')?.classList.toggle('hidden', !isCategoryList);
     chartEl.parentElement.classList.toggle('hidden', isCategoryList);
+    document.getElementById('cumulative-summary')?.classList.toggle('hidden', mode !== 'cumulative');
+    document.getElementById('cumulative-note')?.classList.toggle('hidden', mode !== 'cumulative');
 
     if (isAnnual && mode === 'annualTrend') {
-        const oldToggle = document.getElementById('chart-income-toggle');
-        if (oldToggle) oldToggle.remove();
         if (totalAmountEl) {
             totalAmountEl.innerHTML = `<span class="text-sm font-bold text-gray-600 truncate">${targetY}년 월별 수입·지출</span>`;
             totalAmountEl.className = 'flex-1 mb-1 flex justify-end items-center min-w-0 pl-2';
@@ -272,265 +541,15 @@ window.renderChart = function () {
         });
     } else if (mode === 'cumulative') {
         if (totalAmountEl) {
-            const titleText = '지난달 vs 이번달';
-            const titleColor = window.showCumulativeIncome ? 'text-gray-600' : 'text-red-500';
-            totalAmountEl.innerHTML = `<span class="text-sm font-bold ${titleColor} truncate">${titleText}</span>`;
+            totalAmountEl.innerHTML = `<label class="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold ${window.showCumulativeIncome ? 'text-blue-600' : 'text-gray-500'}">
+                <input type="checkbox" ${window.showCumulativeIncome ? 'checked' : ''} onchange="window.toggleCumIncome(this.checked)" class="w-3.5 h-3.5 rounded border-gray-300 cursor-pointer">수입 포함
+            </label>`;
             totalAmountEl.className = 'flex-1 mb-1 flex justify-end items-center min-w-0 pl-2';
         }
-
-        if (chartWrapper) {
-            chartWrapper.classList.add('relative');
-            const oldToggle = document.getElementById('chart-income-toggle');
-            if (oldToggle) oldToggle.remove();
-
-            const isChecked = window.showCumulativeIncome ? 'checked' : '';
-            chartWrapper.insertAdjacentHTML(
-                'beforeend',
-                `
-                <label id="chart-income-toggle" class="absolute top-2 left-2 z-10 flex items-center gap-1.5 cursor-pointer bg-white/80 backdrop-blur-sm px-2.5 py-1.5 rounded-md border border-gray-200 shadow-sm transition active:scale-95">
-                    <input type="checkbox" ${isChecked} onchange="window.toggleCumIncome(this.checked)" class="w-3.5 h-3.5 text-blue-500 rounded border-gray-300 focus:ring-blue-500 cursor-pointer">
-                    <span class="text-[10px] ${window.showCumulativeIncome ? 'text-blue-600 font-bold' : 'text-gray-500 font-medium'} leading-none mt-px whitespace-nowrap">수입 포함</span>
-                </label>
-            `
-            );
-        }
-
-        let prevY = targetY;
-        let prevM = targetM - 1;
-        if (prevM < 0) {
-            prevM = 11;
-            prevY--;
-        }
-        const prevPrefix = `${prevY}-${String(prevM + 1).padStart(2, '0')}`;
-
-        const daysInMonth = new Date(targetY, targetM + 1, 0).getDate();
-        const labels = Array.from({ length: daysInMonth }, (_, i) => i + 1);
-
-        const currentExpenses = globalData.filter(
-            (d) => d.Type === 'expense' && d.Date?.startsWith(prefix)
-        );
-        const prevExpenses = globalData.filter(
-            (d) => d.Type === 'expense' && d.Date?.startsWith(prevPrefix)
-        );
-        const currentIncomes = globalData.filter(
-            (d) => d.Type === 'income' && d.Date?.startsWith(prefix)
-        );
-        const prevIncomes = globalData.filter(
-            (d) => d.Type === 'income' && d.Date?.startsWith(prevPrefix)
-        );
-
-        const currentCum = new Array(daysInMonth).fill(null);
-        const prevCum = new Array(daysInMonth).fill(null);
-        const currentIncCum = new Array(daysInMonth).fill(null);
-        const prevIncCum = new Array(daysInMonth).fill(null);
-
-        let currentSum = 0,
-            prevSum = 0,
-            currentIncSum = 0,
-            prevIncSum = 0;
-        const today = new Date();
-        const isActualCurrentMonth =
-            targetY === today.getFullYear() && targetM === today.getMonth();
-        const todayDate = today.getDate();
-        const daysInPrevMonth = new Date(prevY, prevM + 1, 0).getDate();
-
-        for (let i = 1; i <= daysInMonth; i++) {
-            if (i <= daysInPrevMonth) {
-                const pDayStr = String(i).padStart(2, '0');
-                prevSum += prevExpenses
-                    .filter((d) => d.Date.substring(8, 10) === pDayStr)
-                    .reduce((a, b) => a + Number(b.Amount), 0);
-                prevIncSum += prevIncomes
-                    .filter((d) => d.Date.substring(8, 10) === pDayStr)
-                    .reduce((a, b) => a + Number(b.Amount), 0);
-            }
-            prevCum[i - 1] = prevSum;
-            prevIncCum[i - 1] = prevIncSum;
-
-            if (!(isActualCurrentMonth && i > todayDate)) {
-                const cDayStr = String(i).padStart(2, '0');
-                currentSum += currentExpenses
-                    .filter((d) => d.Date.substring(8, 10) === cDayStr)
-                    .reduce((a, b) => a + Number(b.Amount), 0);
-                currentIncSum += currentIncomes
-                    .filter((d) => d.Date.substring(8, 10) === cDayStr)
-                    .reduce((a, b) => a + Number(b.Amount), 0);
-                currentCum[i - 1] = currentSum;
-                currentIncCum[i - 1] = currentIncSum;
-            }
-        }
-
-        // 오늘 이후 미리 입력한 지출은 예정 지출로 예측선에 반영합니다.
-        // 예상선은 오늘까지의 실제 누적액에 남은 기간의 일평균과 예정 지출을 더합니다.
-        const plannedExpensesByDay = new Map();
-        if (isActualCurrentMonth) {
-            currentExpenses.forEach((item) => {
-                const day = Number(String(item.Date || '').slice(8, 10));
-                if (day > todayDate && day <= daysInMonth) {
-                    plannedExpensesByDay.set(
-                        day,
-                        (plannedExpensesByDay.get(day) || 0) + (Number(item.Amount) || 0)
-                    );
-                }
-            });
-        }
-        const plannedExpenseTotal = [...plannedExpensesByDay.values()].reduce((sum, amount) => sum + amount, 0);
-        const hasMonthEndForecast =
-            isActualCurrentMonth &&
-            todayDate < daysInMonth &&
-            (currentSum > 0 || plannedExpenseTotal > 0);
-        const forecastCum = hasMonthEndForecast ? new Array(daysInMonth).fill(null) : null;
-        if (forecastCum) {
-            const averageDailyExpense = currentSum / todayDate;
-            let plannedExpenseToDate = 0;
-            for (let day = todayDate; day <= daysInMonth; day++) {
-                plannedExpenseToDate += plannedExpensesByDay.get(day) || 0;
-                forecastCum[day - 1] =
-                    currentSum + averageDailyExpense * (day - todayDate) + plannedExpenseToDate;
-            }
-        }
-
         if (chartWrapper) chartWrapper.style.display = 'flex';
         if (noDataEl) noDataEl.classList.add('hidden');
-
-        const chartDatasets = [];
-
-        if (window.showCumulativeIncome) {
-            chartDatasets.push({
-                label: '지난달 수입',
-                data: prevIncCum,
-                borderColor: '#93c5fd',
-                backgroundColor: 'transparent',
-                borderWidth: 1.5,
-                borderDash: [3, 3],
-                pointRadius: 0,
-                pointHoverRadius: 4,
-                tension: 0.3,
-                hidden: true,
-            });
-            chartDatasets.push({
-                label: '이번달 수입',
-                data: currentIncCum,
-                borderColor: '#3b82f6',
-                backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                borderWidth: 2.5,
-                pointRadius: (context) =>
-                    isActualCurrentMonth && context.dataIndex === todayDate - 1 ? 2.5 : 0,
-                pointHoverRadius: 5,
-                fill: true,
-                tension: 0.3,
-            });
-        }
-
-        chartDatasets.push({
-            label: '지난달 지출',
-            data: prevCum,
-            borderColor: '#d1d5db',
-            backgroundColor: 'transparent',
-            borderWidth: 1.5,
-            borderDash: [3, 3],
-            pointRadius: 0,
-            pointHoverRadius: 4,
-            tension: 0.3,
-        });
-        chartDatasets.push({
-            label: '이번달 지출',
-            data: currentCum,
-            borderColor: '#ef4444',
-            backgroundColor: 'rgba(239, 68, 68, 0.08)',
-            borderWidth: 2.5,
-            pointRadius: (context) =>
-                isActualCurrentMonth && context.dataIndex === todayDate - 1 ? 2.5 : 0,
-            pointHoverRadius: 5,
-            fill: true,
-            tension: 0.3,
-        });
-        if (forecastCum) {
-            chartDatasets.push({
-                label: '월말 예상 지출',
-                data: forecastCum,
-                borderColor: '#f97316',
-                backgroundColor: 'transparent',
-                borderWidth: 2,
-                borderDash: [6, 4],
-                pointRadius: 0,
-                pointHoverRadius: 4,
-                tension: 0.3,
-                fill: false,
-            });
-        }
-
-        new Chart(chartEl.getContext('2d'), {
-            type: 'line',
-            data: { labels: labels, datasets: chartDatasets },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                layout: { padding: { top: 20, bottom: 0, left: 10, right: 10 } },
-                interaction: { mode: 'index', intersect: false },
-                elements: { point: { radius: 0, hitRadius: 10, hoverRadius: 5 } },
-                plugins: {
-                    legend: {
-                        display: true,
-                        position: 'top',
-                        align: 'end',
-                        labels: {
-                            boxWidth: 8,
-                            usePointStyle: true,
-                            font: { size: 9, family: "'Pretendard', sans-serif" },
-                        },
-                    },
-                    tooltip: {
-                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                        titleFont: { size: 11 },
-                        bodyFont: { size: 11, weight: 'bold' },
-                        padding: 10,
-                        callbacks: {
-                            title: (items) => `${items[0].label}일 누적액`,
-                            label: (context) => {
-                                if (context.parsed.y !== null && context.parsed.y > 0) {
-                                    return ` ${context.dataset.label}: ${typeof formatMoney === 'function' ? formatMoney(context.parsed.y) : context.parsed.y.toLocaleString()}`;
-                                }
-                            },
-                        },
-                    },
-                },
-                scales: {
-                    x: {
-                        grid: { display: false },
-                        ticks: { maxTicksLimit: 7, font: { size: 9 }, color: '#9ca3af' },
-                    },
-                    y: {
-                        display: true,
-                        min: 0,
-                        grid: { color: 'rgba(156, 163, 175, 0.15)' },
-                        ticks: {
-                            maxTicksLimit: 5,
-                            font: { size: 8 },
-                            color: '#9ca3af',
-                            callback: (value) => {
-                                const amount = Number(value) || 0;
-                                if (currentCountry === 'KR' && Math.abs(amount) >= 10000) {
-                                    const compact = amount / 10000;
-                                    return `${compact.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}만`;
-                                }
-                                if (currentCountry === 'CN' && Math.abs(amount) >= 10000) {
-                                    const compact = amount / 10000;
-                                    return `¥${compact.toLocaleString('en-US', { maximumFractionDigits: 1 })}万`;
-                                }
-                                return currentCountry === 'CN'
-                                    ? `¥${amount.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
-                                    : amount.toLocaleString('ko-KR');
-                            },
-                        },
-                    },
-                },
-            },
-        });
+        window.renderCumulativeChart(chartEl, targetY, targetM);
     } else {
-        const oldToggle = document.getElementById('chart-income-toggle');
-        if (oldToggle) oldToggle.remove();
-
         const isExpense = mode === 'expense';
         const periodPrefix = isAnnual ? `${targetY}-` : prefix;
         const sumByCategory = (period) => {
