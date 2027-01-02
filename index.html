@@ -46,11 +46,6 @@
             integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS"
             crossorigin="anonymous"
         ></script>
-        <script
-            src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0/dist/chartjs-plugin-datalabels.min.js"
-            integrity="sha384-M00GJNq2IplZCB3+JOJEl2H0un45ODvqJSSnIc4DvG8gPn8RX5ToITFXcv3AvOx5"
-            crossorigin="anonymous"
-        ></script>
         <link
             href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined"
             rel="stylesheet"
@@ -374,13 +369,6 @@
                                 >
                                     누적추이
                                 </button>
-                                <button
-                                    id="btn-tab-comparison"
-                                    onclick="setChartMode('comparison')"
-                                    class="text-gray-400 hover:text-gray-600 px-3 py-1 transition-all"
-                                >
-                                    전월비교
-                                </button>
                             </div>
                             <span id="chart-total-amount" class="text-sm font-bold text-red-500"
                                 >총 0원</span
@@ -390,25 +378,7 @@
                             id="chart-wrapper"
                             class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex justify-center"
                         >
-                            <div
-                                id="comparison-type-toggle"
-                                class="hidden absolute top-2 left-2 z-10 flex gap-1 bg-gray-100 p-0.5 rounded-lg"
-                            >
-                                <button
-                                    id="btn-comparison-expense"
-                                    onclick="setComparisonType('expense')"
-                                    class="text-[10px] font-bold px-2.5 py-1 rounded-md bg-white text-gray-800 shadow-sm"
-                                >
-                                    지출
-                                </button>
-                                <button
-                                    id="btn-comparison-income"
-                                    onclick="setComparisonType('income')"
-                                    class="text-[10px] font-bold px-2.5 py-1 rounded-md text-gray-400"
-                                >
-                                    수입
-                                </button>
-                            </div>
+                            <div id="category-stats-list" class="hidden w-full min-w-0"></div>
                             <div class="relative w-full h-[220px]">
                                 <canvas id="mainChart"></canvas>
                             </div>

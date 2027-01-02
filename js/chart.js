@@ -35,11 +35,6 @@ window.goToCurrentStatsYear = () => {
     if (typeof renderChart === 'function') renderChart();
 };
 
-window.setComparisonType = (type) => {
-    window.comparisonType = type === 'income' ? 'income' : 'expense';
-    if (typeof renderChart === 'function') renderChart();
-};
-
 // 💡 카드 통계 기준 토글 함수 (기준일 <-> 달력월)
 window.setCardStatMode = (mode) => {
     window.cardStatMode = mode;
@@ -55,7 +50,84 @@ window.toggleCumIncome = (checked) => {
 };
 
 // ==========================================
-// 1. 통계 화면 메인 렌더링 (도넛 차트 / 누적 선형 차트 / 카드 정산)
+// 카테고리별 지출·수입 목록: 줄을 누르면 해당 카테고리의 상세 내역이 열립니다.
+// ==========================================
+const CATEGORY_LIST_LIMIT = 8;
+window.categoryListExpanded = false;
+
+window.toggleCategoryList = () => {
+    window.categoryListExpanded = !window.categoryListExpanded;
+    window.renderChart();
+};
+
+window.renderCategoryList = (totals, type, prefix, previous = null) => {
+    const list = document.getElementById('category-stats-list');
+    if (!list) return;
+
+    const previousTotals = previous?.totals || {};
+    const categories = [...new Set([...Object.keys(totals), ...Object.keys(previousTotals)])]
+        .map((label) => ({ label, amount: totals[label] || 0, before: previousTotals[label] || 0 }))
+        .filter(({ amount, before }) => amount !== 0 || before !== 0)
+        .sort((a, b) => b.amount - a.amount || b.before - a.before);
+    // 비중은 합계가 플러스인 카테고리끼리 계산합니다. 환불이 더 많은 카테고리는 금액만 표시합니다.
+    const positive = categories.filter(({ amount }) => amount > 0);
+    const positiveTotal = positive.reduce((sum, { amount }) => sum + amount, 0);
+    // 막대 길이와 지난달 위치는 두 달을 통틀어 가장 큰 금액을 기준으로 합니다.
+    const maxAmount = Math.max(1, ...categories.flatMap(({ amount, before }) => [amount, before]));
+    const shareText = (amount) => {
+        if (amount <= 0) return '';
+        const share = (amount / positiveTotal) * 100;
+        if (share < 1) return '1% 미만';
+        // 다른 카테고리가 있으면 반올림으로 100%가 되지 않게 합니다.
+        return `${positive.length > 1 ? Math.min(99, Math.round(share)) : 100}%`;
+    };
+
+    // 하나만 남을 때는 접지 않고 모두 보여줍니다.
+    const canCollapse = categories.length > CATEGORY_LIST_LIMIT + 1;
+    const visible =
+        canCollapse && !window.categoryListExpanded ? categories.slice(0, CATEGORY_LIST_LIMIT) : categories;
+
+    const rows = visible
+        .map(({ label, amount, before }) => {
+            const share = shareText(amount);
+            // 이번 달 내역이 없는 카테고리는 지난달 상세 내역을 엽니다.
+            const detailPrefix = previous && !(label in totals) ? previous.prefix : prefix;
+            return `<button type="button" onclick="openCategoryDetailModal(${inlineArg(label)}, ${inlineArg(type)}, ${inlineArg(detailPrefix)})" class="category-stats-row category-stats-row--${type}">
+                ${share ? `<span class="category-stats-fill" style="width:${(amount / maxAmount) * 100}%" aria-hidden="true"></span>` : ''}
+                ${before > 0 ? `<span class="category-stats-marker" style="--position:${(before / maxAmount) * 100}%" aria-hidden="true"></span>` : ''}
+                <span class="transaction-type-icon transaction-type-icon--${type} w-7 h-7 rounded-full flex items-center justify-center shrink-0"><span class="transaction-category-emoji" aria-hidden="true">${getCategoryIcon(label)}</span></span>
+                <span class="flex-1 min-w-0 flex items-baseline gap-1.5">
+                    <span class="text-sm font-bold text-gray-800 truncate">${escapeHTML(label)}</span>
+                    <span class="text-[10px] font-medium text-gray-500 shrink-0">${share}</span>
+                </span>
+                <span class="shrink-0 text-right">
+                    <span class="block text-sm leading-[18px] font-bold text-gray-800">${formatMoney(amount)}</span>
+                    ${previous ? `<span class="block text-[10px] leading-3 font-medium text-gray-500">${previous.label} ${formatMoney(before)}</span>` : ''}
+                </span>
+                <span class="material-symbols-outlined text-[18px] text-gray-400 shrink-0" aria-hidden="true">chevron_right</span>
+            </button>`;
+        })
+        .join('');
+    const toggle = canCollapse
+        ? `<button type="button" onclick="toggleCategoryList()" aria-expanded="${window.categoryListExpanded}" class="w-full pt-2 flex items-center justify-center gap-0.5 text-xs font-bold text-gray-500">
+                ${window.categoryListExpanded ? '접기' : `${categories.length - CATEGORY_LIST_LIMIT}개 더 보기`}
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">${window.categoryListExpanded ? 'expand_less' : 'expand_more'}</span>
+            </button>`
+        : '';
+
+    const previousSum = Object.values(previousTotals).reduce((sum, amount) => sum + amount, 0);
+    const summary = previous
+        ? `<div class="flex items-center justify-between gap-2 px-1.5 pb-2 text-[10px] font-medium text-gray-500">
+                <span>${previous.label} 총 ${formatMoney(previousSum)}</span>
+                <span class="flex items-center gap-1.5 shrink-0"><span class="category-stats-marker category-stats-marker--legend" aria-hidden="true"></span>${previous.label} 금액 위치</span>
+            </div>`
+        : '';
+
+    list.innerHTML = `${summary}${rows}${toggle}`;
+};
+
+// ==========================================
+// 1. 통계 화면 메인 렌더링 (카테고리 목록 / 누적 선형 차트 / 카드 정산)
 // ==========================================
 window.renderChart = function () {
     if (typeof updateMonthTitles === 'function') updateMonthTitles();
@@ -92,12 +164,11 @@ window.renderChart = function () {
     const btnInc = document.getElementById('btn-tab-income');
     const btnAnnualTrend = document.getElementById('btn-tab-annual-trend');
     const btnCum = document.getElementById('btn-tab-cum');
-    const btnComparison = document.getElementById('btn-tab-comparison');
 
     const btnClassOn = 'bg-white text-gray-800 shadow-sm rounded-md px-3 py-1 transition-all';
     const btnClassOff = 'text-gray-400 hover:text-gray-600 px-3 py-1 transition-all';
 
-    if (btnExp && btnInc && btnCum && btnComparison) {
+    if (btnExp && btnInc && btnCum) {
         btnExp.className = mode === 'expense' ? btnClassOn : btnClassOff;
         btnInc.className = mode === 'income' ? btnClassOn : btnClassOff;
         if (btnAnnualTrend) {
@@ -105,22 +176,23 @@ window.renderChart = function () {
             btnAnnualTrend.classList.toggle('hidden', !isAnnual);
         }
         btnCum.className = mode === 'cumulative' ? btnClassOn : btnClassOff;
-        btnComparison.className = mode === 'comparison' ? btnClassOn : btnClassOff;
         btnCum.classList.toggle('hidden', isAnnual);
-        btnComparison.classList.toggle('hidden', isAnnual);
     }
 
     const chartEl = document.getElementById('mainChart');
     const noDataEl = document.getElementById('no-chart-data');
     const totalAmountEl = document.getElementById('chart-total-amount');
     const chartWrapper = document.getElementById('chart-wrapper');
-    const comparisonToggle = document.getElementById('comparison-type-toggle');
 
     const existingChart = Chart.getChart(chartEl);
     if (existingChart) existingChart.destroy();
 
+    // 지출·수입은 카테고리 목록으로, 나머지는 그래프로 표시합니다.
+    const isCategoryList = mode === 'expense' || mode === 'income';
+    document.getElementById('category-stats-list')?.classList.toggle('hidden', !isCategoryList);
+    chartEl.parentElement.classList.toggle('hidden', isCategoryList);
+
     if (isAnnual && mode === 'annualTrend') {
-        if (comparisonToggle) comparisonToggle.classList.add('hidden');
         const oldToggle = document.getElementById('chart-income-toggle');
         if (oldToggle) oldToggle.remove();
         if (totalAmountEl) {
@@ -186,7 +258,6 @@ window.renderChart = function () {
                         align: 'end',
                         labels: { boxWidth: 8, usePointStyle: true, font: { size: 9 } },
                     },
-                    datalabels: { display: false },
                     tooltip: {
                         callbacks: {
                             label: (context) => ` ${context.dataset.label}: ${typeof formatMoney === 'function' ? formatMoney(context.parsed.y) : context.parsed.y.toLocaleString()}`,
@@ -199,37 +270,7 @@ window.renderChart = function () {
                 },
             },
         });
-    } else if (mode === 'comparison') {
-        window.comparisonType = window.comparisonType || 'expense';
-        if (comparisonToggle) comparisonToggle.classList.remove('hidden');
-        const comparisonExpense = document.getElementById('btn-comparison-expense');
-        const comparisonIncome = document.getElementById('btn-comparison-income');
-        if (comparisonExpense) comparisonExpense.className = window.comparisonType === 'expense'
-            ? 'text-[10px] font-bold px-2.5 py-1 rounded-md bg-white text-gray-800 shadow-sm'
-            : 'text-[10px] font-bold px-2.5 py-1 rounded-md text-gray-400';
-        if (comparisonIncome) comparisonIncome.className = window.comparisonType === 'income'
-            ? 'text-[10px] font-bold px-2.5 py-1 rounded-md bg-white text-gray-800 shadow-sm'
-            : 'text-[10px] font-bold px-2.5 py-1 rounded-md text-gray-400';
-        const oldToggle = document.getElementById('chart-income-toggle');
-        if (oldToggle) oldToggle.remove();
-
-        if (totalAmountEl) {
-            totalAmountEl.innerHTML =
-                `<span class="text-sm font-bold text-gray-600 truncate">전월 대비 ${window.comparisonType === 'income' ? '수입' : '지출'}</span>`;
-            totalAmountEl.className = 'flex-1 mb-1 flex justify-end items-center min-w-0 pl-2';
-        }
-
-        if (chartWrapper) {
-            chartWrapper.style.display = 'flex';
-            chartWrapper.classList.add('relative');
-        }
-
-        if (noDataEl) noDataEl.classList.add('hidden');
-
-        // 기존 mainChart 영역에 비교 그래프 표시
-        window.renderCategoryComparisonChart(targetY, targetM, window.comparisonType);
     } else if (mode === 'cumulative') {
-        if (comparisonToggle) comparisonToggle.classList.add('hidden');
         if (totalAmountEl) {
             const titleText = '지난달 vs 이번달';
             const titleColor = window.showCumulativeIncome ? 'text-gray-600' : 'text-red-500';
@@ -421,7 +462,6 @@ window.renderChart = function () {
 
         new Chart(chartEl.getContext('2d'), {
             type: 'line',
-            plugins: [ChartDataLabels],
             data: { labels: labels, datasets: chartDatasets },
             options: {
                 responsive: true,
@@ -440,7 +480,6 @@ window.renderChart = function () {
                             font: { size: 9, family: "'Pretendard', sans-serif" },
                         },
                     },
-                    datalabels: { display: false },
                     tooltip: {
                         backgroundColor: 'rgba(0, 0, 0, 0.8)',
                         titleFont: { size: 11 },
@@ -489,23 +528,28 @@ window.renderChart = function () {
             },
         });
     } else {
-        if (comparisonToggle) comparisonToggle.classList.add('hidden');
         const oldToggle = document.getElementById('chart-income-toggle');
         if (oldToggle) oldToggle.remove();
 
         const isExpense = mode === 'expense';
         const periodPrefix = isAnnual ? `${targetY}-` : prefix;
-        const filteredData = globalData.filter(
-            (d) => d.Type === mode && d.Date?.startsWith(periodPrefix)
-        );
-
-        let sum = 0;
-        const catTotals = {};
-        filteredData.forEach((item) => {
-            const cat = globalCategories.find((c) => c.Value === item.Category)?.Label || '미분류';
-            catTotals[cat] = (catTotals[cat] || 0) + Number(item.Amount);
-            sum += Number(item.Amount);
-        });
+        const sumByCategory = (period) => {
+            const totals = {};
+            globalData.forEach((item) => {
+                if (item.Type !== mode || !item.Date?.startsWith(period)) return;
+                const label = globalCategories.find((c) => c.Value === item.Category)?.Label || '미분류';
+                totals[label] = (totals[label] || 0) + Number(item.Amount);
+            });
+            return totals;
+        };
+        const totals = sumByCategory(periodPrefix);
+        const sum = Object.values(totals).reduce((a, b) => a + b, 0);
+        // 월별 화면에서는 지난달 한 달 전체의 금액을 함께 보여줍니다.
+        const previousMonth = new Date(targetY, targetM - 1, 1);
+        const previousPrefix = `${previousMonth.getFullYear()}-${String(previousMonth.getMonth() + 1).padStart(2, '0')}`;
+        const previous = isAnnual
+            ? null
+            : { totals: sumByCategory(previousPrefix), prefix: previousPrefix, label: `${previousMonth.getMonth() + 1}월` };
 
         if (totalAmountEl) {
             const textColor = isExpense ? 'text-red-500' : 'text-blue-500';
@@ -514,7 +558,7 @@ window.renderChart = function () {
             totalAmountEl.className = 'flex-1 mb-1 flex justify-end items-center min-w-0 pl-2';
         }
 
-        if (!filteredData.length) {
+        if (!Object.keys(totals).length && !Object.keys(previous?.totals || {}).length) {
             if (chartWrapper) chartWrapper.style.display = 'none';
             if (noDataEl) {
                 noDataEl.innerText = isExpense ? '지출 내역이 없습니다.' : '수입 내역이 없습니다.';
@@ -524,103 +568,7 @@ window.renderChart = function () {
             if (chartWrapper) chartWrapper.style.display = 'flex';
             if (noDataEl) noDataEl.classList.add('hidden');
 
-            const sortedCategories = [];
-            for (const [cat, val] of Object.entries(catTotals)) {
-                if (val > 0) sortedCategories.push({ label: cat, value: val });
-            }
-            sortedCategories.sort((a, b) => b.value - a.value);
-
-            const chartLabels = sortedCategories.map((item) => item.label);
-            const chartData = sortedCategories.map((item) => item.value);
-
-            const colorsExpense = [
-                '#ef4444',
-                '#f59e0b',
-                '#3b82f6',
-                '#10b981',
-                '#8b5cf6',
-                '#6366f1',
-                '#ec4899',
-            ];
-            const colorsIncome = [
-                '#3b82f6',
-                '#10b981',
-                '#0ea5e9',
-                '#6366f1',
-                '#8b5cf6',
-                '#d946ef',
-                '#f43f5e',
-            ];
-
-            new Chart(chartEl.getContext('2d'), {
-                type: 'doughnut',
-                plugins: [ChartDataLabels],
-                data: {
-                    labels: chartLabels,
-                    datasets: [
-                        {
-                            data: chartData,
-                            backgroundColor: isExpense ? colorsExpense : colorsIncome,
-                            borderWidth: 2,
-                            borderColor: '#ffffff',
-                            hoverOffset: 4,
-                        },
-                    ],
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    layout: { padding: { top: 20, bottom: 20, left: 35, right: 10 } },
-                    onClick: (event, elements, chart) => {
-                        if (elements.length > 0) {
-                            const index = elements[0].index;
-                            const categoryLabel = chart.data.labels[index];
-                            if (typeof openCategoryDetailModal === 'function')
-                                openCategoryDetailModal(categoryLabel, mode, isAnnual ? `${targetY}-` : prefix);
-                        }
-                    },
-                    onHover: (event, elements) => {
-                        event.native.target.style.cursor = elements.length ? 'pointer' : 'default';
-                    },
-                    plugins: {
-                        legend: {
-                            position: 'right',
-                            labels: {
-                                boxWidth: 8,
-                                padding: 12,
-                                font: { size: 9, family: "'Pretendard', sans-serif" },
-                            },
-                        },
-                        datalabels: {
-                            color: '#4b5563',
-                            anchor: 'end',
-                            align: 'end',
-                            offset: 4,
-                            font: { weight: 'bold', size: 10, family: "'Pretendard', sans-serif" },
-                            formatter: (value, ctx) => {
-                                let totalSum = ctx.dataset.data.reduce((a, b) => a + b, 0);
-                                let percentage = ((value * 100) / totalSum).toFixed(0) + '%';
-                                if ((value * 100) / totalSum <= 4) return null;
-                                return percentage;
-                            },
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: function (context) {
-                                    let label = context.label || '';
-                                    if (label) label += ': ';
-                                    if (context.parsed !== null)
-                                        label +=
-                                            typeof formatMoney === 'function'
-                                                ? formatMoney(context.parsed)
-                                                : context.parsed.toLocaleString();
-                                    return label;
-                                },
-                            },
-                        },
-                    },
-                },
-            });
+            window.renderCategoryList(totals, mode, periodPrefix, previous);
         }
     }
 
@@ -762,210 +710,4 @@ window.renderChart = function () {
     } catch (e) {
         console.error('카드 리스트 렌더링 중 에러 발생:', e);
     }
-};
-
-/**
- * 카테고리별 전월 대비 지출 비교 그래프
- */
-window.categoryComparisonChartInstance = null;
-
-window.renderCategoryComparisonChart = (targetY, targetM, type = 'expense') => {
-    const canvas = document.getElementById('mainChart');
-
-    if (!canvas) return;
-
-    // 기존 그래프 정리
-    if (window.categoryComparisonChartInstance) {
-        window.categoryComparisonChartInstance.destroy();
-        window.categoryComparisonChartInstance = null;
-    }
-
-    // 전월 계산 (1월이면 전년도 12월)
-    let prevY = targetY;
-    let prevM = targetM - 1;
-
-    if (prevM < 0) {
-        prevM = 11;
-        prevY--;
-    }
-
-    const currentPrefix = `${targetY}-${String(targetM + 1).padStart(2, '0')}`;
-    const prevPrefix = `${prevY}-${String(prevM + 1).padStart(2, '0')}`;
-
-    const currentTotals = {};
-    const prevTotals = {};
-
-    // 현재 선택된 국가의 기존 globalData만 사용
-    globalData.forEach((item) => {
-        if (item.Type !== type || !item.Date) return;
-
-        const category = globalCategories.find((c) => c.Value === item.Category)?.Label || '미분류';
-
-        const amount = Number(item.Amount) || 0;
-
-        if (item.Date.startsWith(currentPrefix)) {
-            currentTotals[category] = (currentTotals[category] || 0) + amount;
-        } else if (item.Date.startsWith(prevPrefix)) {
-            prevTotals[category] = (prevTotals[category] || 0) + amount;
-        }
-    });
-
-    // 양쪽 월의 카테고리를 합친 후 지출 규모가 큰 순서로 최대 8개 표시
-    const categories = [...new Set([...Object.keys(currentTotals), ...Object.keys(prevTotals)])]
-        .sort((a, b) => {
-            const totalA = (currentTotals[a] || 0) + (prevTotals[a] || 0);
-            const totalB = (currentTotals[b] || 0) + (prevTotals[b] || 0);
-
-            return totalB - totalA;
-        })
-        .slice(0, 8);
-
-    // 두 달 모두 지출 내역이 없으면 안내 메시지 표시
-    const chartWrapper = document.getElementById('chart-wrapper');
-    const noDataEl = document.getElementById('no-chart-data');
-
-    if (categories.length === 0) {
-        if (chartWrapper) chartWrapper.style.display = 'none';
-
-        if (noDataEl) {
-            noDataEl.innerText = `비교할 ${type === 'income' ? '수입' : '지출'} 내역이 없습니다.`;
-            noDataEl.classList.remove('hidden');
-        }
-        return;
-    }
-
-    // 비교할 지출 내역이 있으면 그래프 표시
-    if (chartWrapper) chartWrapper.style.display = 'flex';
-    if (noDataEl) noDataEl.classList.add('hidden');
-
-    // 축 범위는 실제 표시하는 카테고리만 기준으로 계산한다.
-    const allAmounts = categories.flatMap((category) => [
-        prevTotals[category] || 0,
-        currentTotals[category] || 0,
-    ]);
-
-    const hasNegative = allAmounts.some((amount) => amount < 0);
-
-    const minAmount = Math.min(0, ...allAmounts);
-    const maxAmount = Math.max(0, ...allAmounts);
-
-    window.categoryComparisonChartInstance = new Chart(canvas.getContext('2d'), {
-        type: 'bar',
-
-        data: {
-            labels: categories,
-            datasets: [
-                {
-                    label: `${prevM + 1}월`,
-                    data: categories.map((category) => prevTotals[category] || 0),
-                    backgroundColor: '#d1d5db',
-                    borderRadius: 4,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.78,
-                },
-                {
-                    label: `${targetM + 1}월`,
-                    data: categories.map((category) => currentTotals[category] || 0),
-                    backgroundColor: type === 'income' ? '#3b82f6' : '#ef4444',
-                    borderRadius: 4,
-                    barPercentage: 0.72,
-                    categoryPercentage: 0.78,
-                },
-            ],
-        },
-
-        options: {
-            indexAxis: 'y',
-            responsive: true,
-            maintainAspectRatio: false,
-
-            // 막대를 클릭하면 해당 월의 카테고리 상세 내역 표시
-            onClick: (event, elements, chart) => {
-                if (elements.length === 0 || typeof openCategoryDetailModal !== 'function') {
-                    return;
-                }
-
-                const element = elements[0];
-                const categoryLabel = chart.data.labels[element.index];
-                const selectedPrefix = element.datasetIndex === 0 ? prevPrefix : currentPrefix;
-
-                openCategoryDetailModal(categoryLabel, type, selectedPrefix);
-            },
-
-            onHover: (event, elements) => {
-                if (event.native?.target) {
-                    event.native.target.style.cursor = elements.length ? 'pointer' : 'default';
-                }
-            },
-
-            interaction: {
-                mode: 'index',
-                intersect: false,
-            },
-
-            plugins: {
-                legend: {
-                    display: true,
-                    position: 'top',
-                    align: 'end',
-                    labels: {
-                        boxWidth: 8,
-                        boxHeight: 8,
-                        usePointStyle: true,
-                        font: {
-                            size: 9,
-                            family: "'Pretendard', sans-serif",
-                        },
-                    },
-                },
-
-                // 가로 막대마다 숫자를 표시하면 복잡해져서 툴팁으로 제공
-                datalabels: {
-                    display: false,
-                },
-
-                tooltip: {
-                    callbacks: {
-                        label: (context) => {
-                            const amount = context.parsed.x;
-                            const formatted =
-                                typeof formatMoney === 'function'
-                                    ? formatMoney(amount)
-                                    : amount.toLocaleString();
-
-                            return ` ${context.dataset.label}: ${formatted}`;
-                        },
-                    },
-                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                    titleFont: { size: 11 },
-                    bodyFont: { size: 11, weight: 'bold' },
-                    padding: 8,
-                },
-            },
-
-            scales: {
-                x: {
-                    beginAtZero: true,
-                    min: hasNegative ? minAmount * 1.05 : 0,
-                    max: maxAmount > 0 ? maxAmount * 1.05 : 0,
-                    display: false,
-                    grid: { display: false },
-                },
-
-                y: {
-                    afterFit: (scale) => {
-                        scale.width = 135;
-                    },
-                    grid: { display: false },
-                    ticks: {
-                        color: '#6b7280',
-                        font: {
-                            size: 10,
-                            family: "'Pretendard', sans-serif",
-                        },
-                    },
-                },
-            },
-        },
-    });
 };

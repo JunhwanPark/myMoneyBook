@@ -102,7 +102,7 @@
             check('화면의 모든 버튼이 실제 함수에 연결된다', names.size > 20 && !missing.length, missing);
             check(
                 '외부 라이브러리가 고정 버전과 해시로 로드된다',
-                window.FullCalendar && window.Chart && window.ChartDataLabels && window.jwt_decode &&
+                window.FullCalendar && window.Chart && window.jwt_decode &&
                     [...document.querySelectorAll('script[src*="jsdelivr"]')].every(
                         (script) => script.integrity && /@\d+\.\d+\.\d+\//.test(script.src)
                     )
@@ -539,9 +539,58 @@
             calendar.gotoDate(new Date(2026, 10, 1));
             await wait(200);
             check('달을 옮기면 그달의 순위를 표시한다', ranks() === '30일 지출 1위' && levels() === '30:3', ranks());
-            for (const mode of ['expense', 'income', 'cumulative', 'comparison']) setChartMode(mode);
+            for (const mode of ['expense', 'income', 'cumulative']) setChartMode(mode);
             switchTab('stats', '통계', el('nav-btn-stats'));
-            check('통계 차트가 표시된다', Chart.getChart(el('mainChart')));
+            check('통계 차트가 표시된다', Chart.getChart(el('mainChart')) && isHidden('category-stats-list'));
+
+            // ---------- 카테고리별 통계 목록 ----------
+            const savedCategories = globalCategories;
+            globalCategories = [...Array(11)].map((_, index) => ({ Type: 'expense', Value: `v${index}`, Label: index === 1 ? TRICKY : `분류${index}` }));
+            const spend = (index, Amount, Date = '2026-12-03') => ({ ID: `v${index}${Date}`, Date, Type: 'expense', Category: `v${index}`, Amount, Memo: memo(`항목${index}`) });
+            globalData = [spend(0, 90000), spend(1, 500), ...[2, 3, 4, 5, 6, 7, 8, 9].map((index) => spend(index, 1000 * index)), spend(10, -2000), spend(0, 7000, '2026-02-03')];
+            currentDisplayDate = new Date(2026, 11, 1);
+            setChartMode('expense');
+            const statRows = () => [...el('category-stats-list').querySelectorAll('.category-stats-row')];
+            check('통계의 지출은 원형 그래프 대신 목록으로 표시한다', !Chart.getChart(el('mainChart')) && statRows().length === 8 && statRows()[0].textContent.includes('90,000원'), statRows().length);
+            toggleCategoryList();
+            const small = statRows().find((row) => row.textContent.includes(TRICKY));
+            check('더 보기를 누르면 모든 카테고리가 나온다', statRows().length === 11 && small && small.textContent.includes('1% 미만'), statRows().length);
+            globalData.push(spend(0, 9000000, '2026-10-03'), spend(1, 100, '2026-10-03'));
+            currentDisplayDate = new Date(2026, 9, 1);
+            renderChart();
+            check('거의 전부를 차지해도 다른 항목이 있으면 99%로 표시한다', statRows()[0].textContent.includes('99%') && statRows().length === 2);
+            globalData.splice(-2);
+            currentDisplayDate = new Date(2026, 11, 1);
+            renderChart();
+            check('환불이 더 많은 카테고리도 금액이 나온다', statRows()[10].textContent.includes('-2,000원') && !statRows()[10].textContent.includes('%'));
+            check('비중이 작은 줄도 높이가 같다', statRows().every((row) => row.offsetHeight >= 38 && row.offsetHeight === statRows()[0].offsetHeight), statRows().map((row) => row.offsetHeight));
+            statRows().find((row) => row.textContent.includes(TRICKY)).click();
+            check('작은 카테고리를 누르면 상세 내역이 열린다', !isHidden('weekly-modal') && el('weekly-list-container').textContent.includes('항목1') && el('weekly-modal').querySelector('h3').textContent.includes(TRICKY));
+            closeWeeklyModal();
+            toggleCategoryList();
+            check('지난달 내역이 없으면 지난달 표시는 0원이고 눈금이 없다', statRows()[0].textContent.includes('11월 0원') && !statRows()[0].querySelector('.category-stats-marker'));
+            globalData.push(spend(0, 45000, '2026-11-20'), spend(2, 180000, '2026-11-21'));
+            const withPrevious = globalData;
+            globalData = globalData.filter((item) => !(item.Category === 'v2' && item.Date.startsWith('2026-12')));
+            renderChart();
+            const marker = (row) => row.querySelector('.category-stats-marker')?.style.getPropertyValue('--position');
+            check('지난달 금액과 위치를 함께 표시한다', statRows()[0].textContent.includes('11월 45,000원') && marker(statRows()[0]) === '25%' && statRows()[0].querySelector('.category-stats-fill').style.width === '50%', marker(statRows()[0]));
+            check('지난달 총액을 표시한다', el('category-stats-list').textContent.includes('11월 총 225,000원'));
+            if (!categoryListExpanded) toggleCategoryList();
+            const onlyBefore = statRows().find((row) => row.textContent.includes('분류2'));
+            check('지난달에만 있던 카테고리도 표시한다', onlyBefore?.textContent.includes('11월 180,000원') && marker(onlyBefore) === '100%');
+            onlyBefore.click();
+            check('지난달에만 있던 카테고리는 지난달 내역을 연다', el('weekly-date-range').innerText.includes('11월') && el('weekly-list-container').textContent.includes('항목2'), el('weekly-date-range').innerText);
+            closeWeeklyModal();
+            toggleCategoryList();
+            globalData = withPrevious.slice(0, -2);
+            window.statsYear = 2026;
+            setStatsPeriod('year');
+            window.statsYear = 2026;
+            renderChart();
+            check('연간 통계도 목록으로 합산한다', statRows()[0].textContent.includes('97,000원') && !el('category-stats-list').querySelector('.category-stats-marker'), statRows()[0].textContent);
+            setStatsPeriod('month');
+            globalCategories = savedCategories;
             openMonthlyFamilyReport();
             check('월간 리포트가 표시된다', el('family-report-content').children.length > 2);
             closeMonthlyFamilyReport();

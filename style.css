@@ -954,6 +954,73 @@ form:has(input[name='type'][value='income']:checked) #btn-minus-toggle {
     display: none !important;
 }
 
+/* 통계: 카테고리별 지출·수입 목록 */
+.category-stats-row {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-height: 38px;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 4px 4px 6px;
+    border-radius: 10px;
+    text-align: left;
+}
+
+.category-stats-row + .category-stats-row {
+    margin-top: 3px;
+}
+
+.category-stats-row:active {
+    filter: brightness(0.96);
+}
+
+.category-stats-row > :not(.category-stats-fill, .category-stats-marker) {
+    position: relative;
+}
+
+/* 줄의 배경을 가장 큰 카테고리 대비 금액만큼 칠해 막대그래프처럼 보여줍니다. */
+.category-stats-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    min-width: 4px;
+    border-radius: 10px;
+    background: rgba(239, 68, 68, 0.12);
+}
+
+.category-stats-row--income .category-stats-fill {
+    background: rgba(59, 130, 246, 0.13);
+}
+
+/* 지난달 금액의 위치: 글자와 겹치지 않도록 줄 맨 아래에서 가리키는 삼각형입니다. */
+.category-stats-marker {
+    position: absolute;
+    bottom: 0;
+    left: clamp(4px, var(--position), calc(100% - 4px));
+    width: 8px;
+    height: 5px;
+    margin-left: -4px;
+    background: #6b7280;
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.category-stats-marker--legend {
+    position: static;
+    margin-left: 0;
+}
+
+html.dark-mode .category-stats-marker {
+    background: #cbd5e1;
+}
+
+html.dark-mode .category-stats-fill {
+    background: rgba(251, 113, 133, 0.2);
+}
+
+html.dark-mode .category-stats-row--income .category-stats-fill {
+    background: rgba(96, 165, 250, 0.22);
+}
+
 /* 월간 리포트는 모든 모드의 내용을 담으므로, 리포트 창과 여는 버튼은 모드와 관계없이 같은 색을 씁니다. */
 #monthly-family-report,
 #spending-ticker-label {
