@@ -930,116 +930,161 @@ window.deleteDividend = async () => {
 };
 
 // ==========================================
-// 📈 4. 통합 금융소득 통계 (2x2 그리드 & 클릭 상세)
+// 📈 4. 통합 금융소득 통계 (명의자별 2천만원 기준)
 // ==========================================
-window.renderCombinedAssetsStats = () => {
-    const limitContainer = document.getElementById('combined-owner-limit-container');
+const ASSET_INCOME_LIMIT = 20000000;
+// 막대에서 2천만원 선이 놓이는 위치(%). 나머지 오른쪽은 기준을 넘은 금액이 차지합니다.
+const ASSET_LIMIT_POSITION = 90;
+const ASSET_OWNER_COLORS = ['#4f46e5', '#0d9488', '#d97706', '#db2777', '#0284c7'];
+
+const assetDateKey = (value) => {
+    const text = String(value || '');
+    if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
+    const date = new Date(text);
+    return text && !Number.isNaN(date.getTime()) ? tickerDateKey(date) : '';
+};
+
+// 예적금 세전 이자(중도해지 포함)와 세전 배당을 한 목록으로 모읍니다.
+const assetIncomeItems = () =>
+    [
+        ...(window.globalDeposits || []).map((d) => ({
+            owner: String(d.명의자 || '미상'), date: assetDateKey(d.만기일), amount: Number(d.세전이자) || 0, kind: 'deposit', name: d.은행,
+        })),
+        ...(window.globalDividends || []).map((d) => ({
+            owner: String(d.Owner || '미상'), date: assetDateKey(d.Date), amount: Number(d.Gross) || 0, kind: 'dividend', name: d.Stock,
+        })),
+    ].filter((item) => item.date);
+
+const assetMan = (amount, round = Math.round) =>
+    amount > 0 && amount < 10000
+        ? `${Math.round(amount).toLocaleString('ko-KR')}원`
+        : `${round(amount / 10000).toLocaleString('ko-KR')}만원`;
+
+// 남은 여유는 내림, 초과액은 올림으로 적어 실제보다 안전해 보이지 않게 합니다.
+const assetIncomeStatus = (total) => {
+    const exceeds = total > ASSET_INCOME_LIMIT;
+    const isNear = total >= ASSET_INCOME_LIMIT * 0.8;
+    const percent = (total / ASSET_INCOME_LIMIT) * 100;
+    return {
+        exceeds,
+        gap: assetMan(Math.abs(ASSET_INCOME_LIMIT - total), exceeds ? Math.ceil : Math.floor),
+        percent: percent > 0 && percent < 1 ? '1% 미만' : `${exceeds ? Math.ceil(percent) : Math.floor(percent)}%`,
+        label: exceeds ? '⚠ 기준 초과' : isNear ? '⚠ 기준에 가까움' : '여유 있음',
+        color: exceeds ? 'text-red-600' : isNear ? 'text-amber-600' : 'text-gray-800',
+    };
+};
+
+const assetPlannedFill = (color) =>
+    `repeating-linear-gradient(135deg, ${color}99 0 4px, ${color}4d 4px 8px)`;
+
+const assetIncomeBar = (received, planned, color, height) => {
+    const width = (amount) => Math.min(100, (amount / ASSET_INCOME_LIMIT) * ASSET_LIMIT_POSITION);
+    const receivedWidth = width(received);
+    const plannedWidth = Math.min(width(planned), 100 - receivedWidth);
+    return `<div class="relative" style="height:${height}px">
+        <div class="absolute inset-0 flex overflow-hidden rounded-full bg-gray-100">
+            <div data-income="received" style="width:${receivedWidth}%;background:${color}"></div>
+            <div data-income="planned" style="width:${plannedWidth}%;background:${assetPlannedFill(color)}"></div>
+        </div>
+        <div class="absolute bg-red-500" style="left:${ASSET_LIMIT_POSITION}%;width:2px;top:-3px;bottom:-3px"></div>
+    </div>`;
+};
+
+window.renderCombinedAssetsStats = (now = new Date()) => {
+    const container = document.getElementById('combined-owner-limit-container');
     const yearSelect = document.getElementById('combined-stats-year-select');
-    if (!limitContainer || !yearSelect) return;
+    if (!container || !yearSelect) return;
 
-    const allYears = new Set();
-    (window.globalDeposits || []).forEach((d) => {
-        // 💡 수정 1: 연도 목록에 중도해지된 항목의 연도(해지일)도 포함시킵니다.
-        if (d.만기일) allYears.add(new Date(d.만기일).getFullYear());
-    });
-    (window.globalDividends || []).forEach((d) => {
-        if (d.Date) allYears.add(new Date(d.Date).getFullYear());
-    });
-
-    const years = [...allYears].sort((a, b) => b - a);
-    const currentYear = new Date().getFullYear();
-    if (!years.includes(currentYear)) years.unshift(currentYear);
-
+    const today = tickerDateKey(now);
+    const currentYear = now.getFullYear();
+    const items = assetIncomeItems();
+    const yearOf = (item) => Number(item.date.slice(0, 4));
+    const years = [...new Set([currentYear, ...items.map(yearOf)])].sort((a, b) => b - a);
     const selectedYear = parseInt(yearSelect.value) || currentYear;
     yearSelect.innerHTML = years
-        .map((y) => `<option value="${y}" ${y === selectedYear ? 'selected' : ''}>${y}년</option>`)
+        .map((year) => `<option value="${year}" ${year === selectedYear ? 'selected' : ''}>${year}년</option>`)
         .join('');
 
-    limitContainer.className = 'grid grid-cols-2 gap-3 mb-6';
-    const TAX_LIMIT = 20000000;
+    // 사람의 색은 연도를 바꿔도 그대로입니다.
+    const owners = [...tickerGroup(items, (item) => item.owner)]
+        .sort(([a], [b]) => a.localeCompare(b, 'ko'))
+        .map(([owner, list], index) => ({
+            owner,
+            list,
+            color: ASSET_OWNER_COLORS[index % ASSET_OWNER_COLORS.length],
+            total: tickerSum(list.filter((item) => yearOf(item) === selectedYear), (item) => item.amount),
+        }))
+        .filter(({ list }) => list.some((item) => [selectedYear, selectedYear - 1].includes(yearOf(item))))
+        .sort((a, b) => b.total - a.total);
 
-    const combinedStats = {};
-    (window.globalDeposits || []).forEach((d) => {
-        // 💡 수정 2: 'd.상태 !== 중도해지' 조건을 삭제하여 해지 이자도 통계에 합산!
-        if (new Date(d.만기일).getFullYear() === selectedYear) {
-            const owner = d.명의자 || '미상';
-            if (!combinedStats[owner]) combinedStats[owner] = { deposit: 0, dividend: 0 };
-            combinedStats[owner].deposit += Number(d.세전이자) || 0;
-        }
-    });
-    (window.globalDividends || []).forEach((d) => {
-        if (new Date(d.Date).getFullYear() === selectedYear) {
-            const owner = d.Owner || '미상';
-            if (!combinedStats[owner]) combinedStats[owner] = { deposit: 0, dividend: 0 };
-            combinedStats[owner].dividend += Number(d.Gross) || 0;
-        }
-    });
-
-    const sortedOwners = Object.keys(combinedStats).sort((a, b) => {
-        return (
-            combinedStats[b].deposit +
-            combinedStats[b].dividend -
-            (combinedStats[a].deposit + combinedStats[a].dividend)
-        );
-    });
-
-    limitContainer.innerHTML = '';
-
-    if (sortedOwners.length === 0) {
-        limitContainer.className = 'mb-6';
-        limitContainer.innerHTML = `<p class="text-center py-10 text-gray-400 text-sm">해당 연도의 데이터가 없습니다.</p>`;
-    } else {
-        sortedOwners.forEach((owner) => {
-            const stat = combinedStats[owner];
-            const total = stat.deposit + stat.dividend;
-            const actualPercent = (total / TAX_LIMIT) * 100;
-            const progressPercent = Math.min(actualPercent, 100).toFixed(1);
-            const isWarning = actualPercent >= 80;
-            const reachesLimit = total >= TAX_LIMIT;
-            const exceedsLimit = total > TAX_LIMIT;
-            const thresholdDifference = Math.abs(TAX_LIMIT - total).toLocaleString('ko-KR');
-
-            limitContainer.insertAdjacentHTML(
-                'beforeend',
-                `
-                <div class="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 relative cursor-pointer active:scale-[0.98] transition hover:bg-gray-50">
-                    ${isWarning ? `<div class="absolute top-0 right-0 w-7 h-7 bg-red-50 text-red-500 rounded-bl-xl flex items-center justify-center shadow-sm"><span class="material-symbols-outlined text-[14px] font-black">priority_high</span></div>` : ''}
-                    <div class="flex items-center gap-1 mb-1.5">
-                        <span class="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
-                            <span class="material-symbols-outlined text-gray-400 text-[11px]">person</span>
-                        </span>
-                        <span class="font-black text-gray-800 text-[11px] truncate pr-4">${escapeHTML(owner)}</span>
-                    </div>
-                    <div class="mb-2">
-                        <p class="text-[14px] font-black ${isWarning ? 'text-red-500' : 'text-emerald-500'} tracking-tighter leading-none">
-                            ${total.toLocaleString()}<span class="text-[9px] font-bold text-gray-400 ml-0.5">원</span>
-                        </p>
-                    </div>
-                    <div class="w-full bg-gray-100 rounded-full h-1.5 mb-1 overflow-hidden">
-                        <div class="${isWarning ? 'bg-red-500' : 'bg-emerald-500'} h-full transition-all duration-700" style="width: ${progressPercent}%"></div>
-                    </div>
-                    <div class="flex justify-between text-[8.5px] font-bold text-gray-400 mb-2.5">
-                        <span class="${reachesLimit ? 'text-red-600' : isWarning ? 'text-amber-600' : ''}">${actualPercent.toFixed(1)}%</span>
-                        <span class="text-right ${reachesLimit ? 'text-red-600' : ''}">${exceedsLimit ? `초과 ${thresholdDifference}원` : reachesLimit ? '기준 도달' : `기준까지 ${thresholdDifference}원`}</span>
-                    </div>
-                    <div class="space-y-1">
-                        <div class="flex justify-between items-center bg-gray-50 px-1.5 py-1 rounded-md">
-                            <span class="text-[9px] text-gray-500 font-bold">예적금</span>
-                            <span class="text-[9px] font-black text-gray-700 tracking-tighter">+${stat.deposit.toLocaleString()}</span>
-                        </div>
-                        <div class="flex justify-between items-center bg-gray-50 px-1.5 py-1 rounded-md">
-                            <span class="text-[9px] text-gray-500 font-bold">배당금</span>
-                            <span class="text-[9px] font-black text-indigo-500 tracking-tighter">+${stat.dividend.toLocaleString()}</span>
-                        </div>
-                    </div>
-                </div>
-            `
-            );
-            limitContainer.lastElementChild?.addEventListener('click', () => window.openCombinedOwnerDetail(owner, selectedYear));
-        });
+    container.innerHTML = '';
+    if (!owners.length) {
+        container.innerHTML = '<p class="text-center py-10 text-gray-400 text-sm">해당 연도의 데이터가 없습니다.</p>';
+        return;
     }
 
-    if (typeof updateCombinedAssetChart === 'function') updateCombinedAssetChart();
+    owners.forEach(({ owner, list, color, total }) => {
+        const yearItems = (year) => list.filter((item) => yearOf(item) === year);
+        const split = (records) => {
+            const received = tickerSum(records.filter((item) => item.date <= today), (item) => item.amount);
+            return { received, planned: tickerSum(records, (item) => item.amount) - received };
+        };
+        const records = yearItems(selectedYear);
+        const { received, planned } = split(records);
+        const status = assetIncomeStatus(total);
+        const isPast = selectedYear < currentYear;
+        const message = status.exceeds
+            ? received > ASSET_INCOME_LIMIT ? '초과했어요' : '초과할 예정이에요'
+            : isPast ? '남기고 마쳤어요' : '더 받을 수 있어요';
+        const kindTotal = (kind) => tickerSum(records.filter((item) => item.kind === kind), (item) => item.amount);
+        const upcoming = records.filter((item) => item.date > today).sort((a, b) => a.date.localeCompare(b.date));
+        const next = upcoming[0];
+        const plannedLabel = upcoming.some((item) => item.kind === 'dividend') ? '받을 예정' : '만기 예정';
+
+        // 비교할 수 있도록 바로 전 해만 함께 보여줍니다.
+        const lastYear = selectedYear - 1;
+        const lastYearItems = yearItems(lastYear);
+        let lastYearRow = '';
+        if (lastYearItems.length) {
+            const amounts = split(lastYearItems);
+            const sum = amounts.received + amounts.planned;
+            const lastStatus = assetIncomeStatus(sum);
+            lastYearRow = `<div class="grid items-center gap-2 mt-2.5 pt-2.5 border-t border-gray-100 text-[11px]" style="grid-template-columns:32px minmax(0,1fr) 88px" data-income-year="${lastYear}">
+                <span class="font-bold text-gray-500">${lastYear}</span>
+                ${assetIncomeBar(amounts.received, amounts.planned, color, 7)}
+                <span class="text-right font-bold whitespace-nowrap ${lastStatus.color}">${lastStatus.exceeds ? `초과 ${lastStatus.gap}` : `합계 ${assetMan(sum)}`}</span>
+            </div>`;
+        }
+        const swatch = (background) => `<span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:${background}"></span>`;
+
+        container.insertAdjacentHTML(
+            'beforeend',
+            `<div class="asset-income-card bg-white p-3.5 rounded-2xl shadow-sm border border-gray-100 cursor-pointer active:scale-[0.99] transition">
+                <div class="flex items-center justify-between gap-2 text-xs font-bold text-gray-500">
+                    <span class="flex items-center gap-1.5 min-w-0"><span class="w-2 h-2 rounded-full shrink-0" style="background:${color}"></span><span class="truncate">${escapeHTML(owner)}</span></span>
+                    <span class="shrink-0 text-[11px] ${status.color === 'text-gray-800' ? '' : status.color}">${status.label}</span>
+                </div>
+                <div class="flex items-baseline justify-between gap-2 mt-0.5 mb-2.5">
+                    <p class="text-xl font-black ${status.color}">${status.gap} <span class="text-xs font-bold text-gray-500">${message}</span></p>
+                    <span class="shrink-0 text-xs font-black ${status.color}">${status.percent}</span>
+                </div>
+                ${assetIncomeBar(received, planned, color, 12)}
+                <div class="relative h-4 mt-1 text-[10px] text-gray-500"><span class="absolute -translate-x-1/2" style="left:${ASSET_LIMIT_POSITION}%">2천만</span></div>
+                <div class="flex flex-wrap gap-x-3 text-[11px] text-gray-500">
+                    <span class="inline-flex items-center gap-1">${swatch(color)}받음 <b class="text-gray-700">${assetMan(received)}</b></span>
+                    ${planned > 0 ? `<span class="inline-flex items-center gap-1">${swatch(assetPlannedFill(color))}${plannedLabel} <b class="text-gray-700">${assetMan(planned)}</b></span>` : ''}
+                </div>
+                <p class="mt-1 text-[11px] text-gray-500">예적금 ${assetMan(kindTotal('deposit'))} · 배당 ${assetMan(kindTotal('dividend'))}</p>
+                ${next ? `<p class="text-[11px] text-gray-500 truncate">다음 ${tickerShortDate(next.date)} ${escapeHTML(next.name || '')} +${assetMan(next.amount)}</p>` : ''}
+                ${lastYearRow}
+            </div>`
+        );
+        container.lastElementChild.addEventListener('click', () => window.openCombinedOwnerDetail(owner, selectedYear));
+    });
+    container.insertAdjacentHTML(
+        'beforeend',
+        '<p class="px-1 text-[10px] leading-relaxed text-gray-500">등록한 세전 금액을 모두 더한 참고치예요. 이자는 만기일이 있는 해에 더하고, 비과세·분리과세 상품도 포함돼요.</p>'
+    );
 };
 
 window.openCombinedOwnerDetail = (owner, year) => {
@@ -1067,7 +1112,7 @@ window.openCombinedOwnerDetail = (owner, year) => {
     container.innerHTML = '';
 
     const deposits = (window.globalDeposits || [])
-        .filter((d) => d.명의자 === owner && new Date(d.만기일).getFullYear() === year)
+        .filter((d) => String(d.명의자 || '미상') === owner && assetDateKey(d.만기일).startsWith(String(year)))
         .map((d) => ({
             id: d.ID,
             type: 'deposit',
@@ -1084,7 +1129,7 @@ window.openCombinedOwnerDetail = (owner, year) => {
         }));
 
     const dividends = (window.globalDividends || [])
-        .filter((d) => d.Owner === owner && new Date(d.Date).getFullYear() === year)
+        .filter((d) => String(d.Owner || '미상') === owner && assetDateKey(d.Date).startsWith(String(year)))
         .map((d) => ({
             id: d.ID,
             type: 'dividend',
@@ -1279,89 +1324,4 @@ window.addAssetConfig = async () => {
 window.deleteAssetConfig = async (catValue) => {
     if (!confirm('이 항목을 목록에서 삭제할까요? (기존 기록은 유지됩니다)')) return;
     await changeAssetConfig({ action: 'delete_category', catValue }, '항목을 삭제했습니다.');
-};
-
-// ==========================================
-// 📊 5. 통합 금융소득 차트
-// ==========================================
-window.combinedChartInstance = null;
-
-window.updateCombinedAssetChart = () => {
-    const ctx = document.getElementById('combinedAssetChart');
-    if (!ctx) return;
-
-    const summary = {};
-    (window.globalDeposits || []).forEach((d) => {
-        // 💡 수정 4: 막대그래프(차트)에서도 중도해지 이자를 포함! (if(d.상태 === '중도해지') return; 삭제)
-        const year = new Date(d.만기일).getFullYear();
-        const owner = d.명의자 || '미상';
-        if (!summary[year]) summary[year] = {};
-        if (!summary[year][owner]) summary[year][owner] = 0;
-        summary[year][owner] += Number(d.세전이자) || 0;
-    });
-
-    (window.globalDividends || []).forEach((d) => {
-        const year = new Date(d.Date).getFullYear();
-        const owner = d.Owner || '미상';
-        if (!summary[year]) summary[year] = {};
-        if (!summary[year][owner]) summary[year][owner] = 0;
-        summary[year][owner] += Number(d.Gross) || 0;
-    });
-
-    const years = Object.keys(summary).sort();
-    const owners = [...new Set(years.flatMap((y) => Object.keys(summary[y])))].sort();
-
-    const colorPalette = ['#6366f1', '#10b981', '#f43f5e', '#f59e0b'];
-
-    const datasets = owners.map((owner, idx) => ({
-        label: owner,
-        data: years.map((year) => summary[year][owner] || 0),
-        backgroundColor: colorPalette[idx % colorPalette.length],
-        borderRadius: 4,
-    }));
-    datasets.push({
-        type: 'line',
-        label: '2천만원 기준',
-        data: years.map(() => 20000000),
-        borderColor: '#ef4444',
-        borderWidth: 2,
-        borderDash: [6, 4],
-        pointRadius: 0,
-        pointHitRadius: 8,
-        fill: false,
-        order: -1,
-    });
-
-    if (window.combinedChartInstance) window.combinedChartInstance.destroy();
-
-    window.combinedChartInstance = new Chart(ctx, {
-        type: 'bar',
-        data: { labels: years, datasets: datasets },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                x: { stacked: false, grid: { display: false } },
-                y: {
-                    stacked: false,
-                    border: { display: false },
-                    ticks: { callback: (v) => (v / 10000).toLocaleString() + '만' },
-                },
-            },
-            plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: {
-                        boxWidth: 12,
-                        font: { size: 10, family: "'Pretendard', sans-serif" },
-                    },
-                },
-                tooltip: {
-                    callbacks: {
-                        label: (context) => ` ${context.dataset.label}: ${Number(context.parsed.y).toLocaleString('ko-KR')}원`,
-                    },
-                },
-            },
-        },
-    });
 };

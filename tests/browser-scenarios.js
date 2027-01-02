@@ -282,6 +282,49 @@
             check('목록에서 지운 은행도 기존 예적금에 유지된다', sentActions()[0]?.bank === '없어진은행');
         },
 
+        async 금융소득통계() {
+            const saved = [window.globalDeposits, window.globalDividends];
+            const deposit = (명의자, 만기일, 세전이자, 상태 = '') => ({ ID: 명의자 + 만기일, 명의자, 만기일, 세전이자, 세후이자: 1, 은행: TRICKY, 종류: '예금', 상태 });
+            const today = new Date(2027, 5, 20);
+            window.globalDeposits = [
+                deposit('가', '2027-03-10', 4000000), deposit('가', '2027-06-20', 1000000, '중도해지'), deposit('가', '2027-09-15', 9250000), deposit('가', '2028-06-01', 20000001), deposit('가', '2026-12-31', 3000000),
+                deposit('나', '2027-04-01', 20000000), deposit('다', '2027-12-31', 21000000), deposit('', '2027-01-01', 5000),
+            ];
+            window.globalDividends = [{ ID: 'v1', Date: '2027-01-01', Owner: '가', Stock: '주식', Gross: 1000000, Net: 1 }];
+            const select = el('combined-stats-year-select');
+            const show = (year) => {
+                select.innerHTML = `<option value="${year}" selected></option>`;
+                renderCombinedAssetsStats(today);
+            };
+            const card = (owner) => [...document.querySelectorAll('.asset-income-card')].find((item) => item.querySelector('.truncate').textContent === owner);
+            const text = (owner) => card(owner)?.textContent.replace(/\s+/g, ' ') || '';
+            show(2027);
+            check('2천만원까지 남은 금액을 보여준다', text('가').includes('475만원 더 받을 수 있어요') && text('가').includes('76%') && text('가').includes('여유 있음'), text('가'));
+            check('받은 금액과 만기 예정을 나눈다', text('가').includes('받음 600만원') && text('가').includes('만기 예정 925만원') && text('가').includes('예적금 1,425만원 · 배당 100만원'), text('가'));
+            const widths = [...card('가').querySelectorAll('[data-income]')].slice(0, 2).map((bar) => Math.round(parseFloat(bar.style.width)));
+            check('막대 길이가 금액과 맞는다', widths.join() === '27,42', widths);
+            check('다음 만기를 특수문자까지 그대로 보여준다', text('가').includes('다음 9/15') && text('가').includes(TRICKY), text('가'));
+            check('정확히 2천만원이면 초과가 아니다', text('나').includes('기준에 가까움') && text('나').includes('0만원 더 받을') && text('나').includes('100%'), text('나'));
+            check('예정 이자로 기준을 넘으면 미리 알린다', text('다').includes('기준 초과') && text('다').includes('100만원 초과할 예정이에요'), text('다'));
+            const rows = (owner) => [...card(owner).querySelectorAll('[data-income-year]')].map((row) => row.textContent.replace(/\s+/g, ' ').trim());
+            check('아래에는 바로 전 해만 보여준다', rows('가').length === 1 && rows('가')[0].startsWith('2026') && rows('가')[0].includes('합계 300만원'), rows('가'));
+            check('전 해 기록이 없으면 줄을 만들지 않는다', rows('나').length === 0);
+            check('명의자가 없는 기록도 집계한다', text('미상').includes('1% 미만') && text('미상').includes('5,000원'), text('미상'));
+            card('미상').click();
+            check('카드를 누르면 상세 내역이 열린다', !isHidden('combined-owner-detail-modal') && el('combined-owner-detail-list-container').children.length === 1);
+            closeCombinedOwnerDetail();
+            show(2026);
+            check('지난 연도에는 그 뒤의 연도와 사람이 나오지 않는다', text('가').includes('1,700만원 남기고 마쳤어요') && rows('가').length === 0 && !card('나'), text('가'));
+            show(2028);
+            check('전 해가 기준에 가까우면 합계를 보여준다', rows('나').join().includes('합계 2,000만원') && rows('다').join().includes('초과 100만원'), rows('나'));
+            window.globalDeposits = [];
+            window.globalDividends = [];
+            show(2027);
+            check('금융소득이 없으면 안내를 표시한다', el('combined-owner-limit-container').textContent.includes('데이터가 없습니다'));
+            [window.globalDeposits, window.globalDividends] = saved;
+            await wait(350);
+        },
+
         async 생활기록() {
             switchAppMode('LIFE');
             let release;
