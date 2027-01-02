@@ -87,3 +87,5 @@ node --test tests/backend.test.js tests/browser.test.js
 ## 라이선스
 
 MIT License. 자세한 내용은 [LICENSE](LICENSE)를 참고하세요.
+
+`assets/stocks`의 회사 로고는 각 회사의 상표이며 MIT License에 포함되지 않습니다. 종목을 구분하는 용도로만 쓰고, 출처는 [assets/stocks/README.md](assets/stocks/README.md)에 있습니다.

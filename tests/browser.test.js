@@ -10,7 +10,7 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const LOGIN_SCRIPT = '<script async src="https://accounts.google.com/gsi/client"></script>';
 const SCENARIO_SCRIPT = '<script src="tests/browser-scenarios.js"></script>';
-const CONTENT_TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const CONTENT_TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const BROWSERS = [
     process.env.BROWSER_PATH,
     '/usr/bin/google-chrome',

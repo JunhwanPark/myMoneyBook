@@ -503,9 +503,9 @@ nav {
     font-weight: 800;
 }
 
-/* 국내 종목 브랜드 모노그램: 외부 이미지 요청 없이 오프라인에서도 표시 */
+/* 배당 종목 표시: 앱 안의 로고 파일이나 회사 색 바탕의 글자. 외부 이미지 요청은 없음 */
 .dividend-company-mark {
-    --company-brand-color: var(--theme-color);
+    --company-brand-color: #64748b;
     display: inline-flex;
     flex: 0 0 38px;
     align-items: center;
@@ -513,26 +513,25 @@ nav {
     width: 38px;
     height: 38px;
     overflow: hidden;
-    border: 1px solid color-mix(in srgb, var(--company-brand-color) 28%, white);
+    border: 1px solid rgb(15 23 42 / 10%);
     border-radius: 12px;
-    background: color-mix(in srgb, var(--company-brand-color) 11%, white);
-    color: var(--company-brand-color);
-    box-shadow: 2px 2px 4px rgb(15 23 42 / 15%), -2px -2px 4px rgb(255 255 255 / 90%);
+    background: var(--company-brand-color);
+    color: #fff;
     font-size: 11px;
     font-weight: 900;
     letter-spacing: -0.06em;
     line-height: 1;
 }
 
-.dividend-company-mark--samsung { --company-brand-color: #1428a0; }
+img.dividend-company-mark { background: #fff; }
 .dividend-company-mark--sk { --company-brand-color: #e6002d; }
 .dividend-company-mark--hyundai { --company-brand-color: #002c5f; }
 .dividend-company-mark--kia { --company-brand-color: #05141f; }
-.dividend-company-mark--naver { --company-brand-color: #03c75a; }
-.dividend-company-mark--kakao { --company-brand-color: #b49a00; }
+.dividend-company-mark--naver { --company-brand-color: #03a84d; }
+.dividend-company-mark--kakao { --company-brand-color: #fee500; color: #1f1a17; }
 .dividend-company-mark--lg { --company-brand-color: #a50034; }
 .dividend-company-mark--posco { --company-brand-color: #0079c1; }
-.dividend-company-mark--kb { --company-brand-color: #a87800; }
+.dividend-company-mark--kb { --company-brand-color: #ffbc00; color: #3d352b; }
 .dividend-company-mark--shinhan { --company-brand-color: #0046ff; }
 .dividend-company-mark--hana { --company-brand-color: #009490; }
 .dividend-company-mark--woori { --company-brand-color: #007bc8; }
@@ -1203,9 +1202,7 @@ html.dark-mode .life-record-person-tag {
 }
 
 html.dark-mode .dividend-company-mark {
-    border-color: color-mix(in srgb, var(--company-brand-color) 48%, #343b48);
-    background: color-mix(in srgb, var(--company-brand-color) 24%, #202630);
-    box-shadow: 2px 2px 5px rgb(0 0 0 / 42%), -1px -1px 3px rgb(255 255 255 / 7%);
+    border-color: rgb(255 255 255 / 18%);
 }
 
 html.dark-mode .bg-gray-100 {

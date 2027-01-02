@@ -282,6 +282,45 @@
             check('목록에서 지운 은행도 기존 예적금에 유지된다', sentActions()[0]?.bank === '없어진은행');
         },
 
+        async 배당아이콘() {
+            const saved = window.globalDividends;
+            const names = ['삼성전자', '삼성전자우', 'SK 하이닉스', 'CJ대한통운', '카카오뱅크', '금호석유화학우', '퀄컴', '한진칼우', '신세계', '호텔신라', '카카오', 'SK텔레콤', TRICKY];
+            window.globalDividends = names.map((Stock, i) => ({ ID: 'v' + i, Date: '2027-05-' + (28 - i), Owner: '가', Broker: '증권', Stock, Gross: 1, Net: 1 }));
+            el('dividend-year-select').innerHTML = '<option value="2027" selected></option>';
+            renderDividendsList();
+            const marks = [...el('dividends-list-container').querySelectorAll('.dividend-company-mark')];
+            const files = marks.map((mark) => (mark.getAttribute('src') || '').split('/').pop());
+            check('주요 종목은 회사 로고를 쓴다', files.join() === 'samsung.svg,samsung.svg,skhynix.svg,cj.svg,kakaobank.svg,kumho.svg,qualcomm.svg,hanjinkal.svg,shinsegae.svg,shilla.svg,,,', files);
+            for (let i = 0; i < 50 && !marks.slice(0, 10).every((mark) => mark.complete); i++) await wait(50);
+            check('로고 파일이 모두 열린다', marks.slice(0, 10).every((mark) => mark.naturalWidth > 0));
+            check('로고가 없는 종목은 글자로 표시한다', marks[10].textContent === 'K' && marks[11].textContent === 'SKT' && marks[12].textContent.length > 0);
+
+            const received = (Date, Owner, Net) => ({ ID: Date, Date, Owner, Broker: '증권', Stock: '주식', Gross: Net * 2, Net });
+            window.globalDividends = [received('2023-04-01', '가', 100), received('2026-05-01', '나', 2000), received('2026-12-31', '가', 3000), received('2027-01-01', '가', 50)];
+            const list = el('dividends-list-container');
+            const headings = () => [...list.querySelectorAll('.dividend-year-heading')].map((item) => item.textContent.replace(/\s+/g, ' ').trim());
+            const rows = () => list.querySelectorAll('.dividend-company-mark').length;
+            const pick = (year) => {
+                el('dividend-year-select').value = String(year);
+                renderDividendsList();
+            };
+            renderDividendsList();
+            pick(2026);
+            check('수령 내역은 모든 연도를 최신순으로 나눠 보여준다', rows() === 4 && headings().join('|') === '2027년 1건 세전 100원 세후 50원|2026년 2건 세전 10,000원 세후 5,000원|2023년 1건 세전 200원 세후 100원', headings());
+            const summary = () => el('dividends-summary-container').textContent.replace(/\s+/g, ' ');
+            check('위의 합계는 고른 연도만 더한다', summary().includes('세후 3,000원') && summary().includes('세후 2,000원') && !summary().includes('세후 50원'), summary());
+            const amounts = [...list.querySelector('.text-right').children];
+            check('항목의 세전과 세후는 같은 글자 모양이다', amounts.length === 2 && ['fontSize', 'fontWeight', 'color'].every((key) => getComputedStyle(amounts[0])[key] === getComputedStyle(amounts[1])[key]) && amounts[0].textContent === '세전100원' && amounts[1].textContent === '세후50원', amounts.map((item) => item.textContent));
+            pick(2023);
+            check('연도를 바꿔도 수령 내역은 그대로다', rows() === 4 && summary().includes('세후 100원') && !summary().includes('나'), summary());
+            window.globalDividends = [];
+            renderDividendsList();
+            check('고른 연도의 기록이 모두 없어지면 올해로 돌아온다', el('dividend-year-select').value === String(new Date().getFullYear()));
+            check('배당 기록이 없으면 안내를 표시한다', summary().includes('배당금이 없어요') && list.textContent.includes('내역이 없습니다'));
+            window.globalDividends = saved;
+            renderDividendsList();
+        },
+
         async 금융소득통계() {
             const saved = [window.globalDeposits, window.globalDividends];
             const deposit = (명의자, 만기일, 세전이자, 상태 = '') => ({ ID: 명의자 + 만기일, 명의자, 만기일, 세전이자, 세후이자: 1, 은행: TRICKY, 종류: '예금', 상태 });

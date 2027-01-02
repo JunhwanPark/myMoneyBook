@@ -636,9 +636,21 @@ window.deleteDeposit = async () => {
 const dividendStockBrand = (stockName) => {
     const name = String(stockName || '').trim();
     const normalized = name.toLowerCase().replace(/[\s·._-]+/g, '');
+    // 가족이 주로 배당을 받는 종목은 앱 안에 둔 회사 로고를 씁니다.
+    const logo = [
+        [/삼성전자|samsungelectronics/, 'samsung'],
+        [/하이닉스|hynix/, 'skhynix'],
+        [/^cj/, 'cj'],
+        [/카카오뱅크|kakaobank/, 'kakaobank'],
+        [/금호석유|kumhopetro/, 'kumho'],
+        [/퀄컴|qualcomm|^qcom$/, 'qualcomm'],
+        [/한진칼|hanjinkal/, 'hanjinkal'],
+        [/^신세계(우|$)|^shinsegae$/, 'shinsegae'],
+        [/호텔신라|hotelshilla/, 'shilla'],
+    ].find(([match]) => match.test(normalized));
+    if (logo) return { logo: `assets/stocks/${logo[1]}.svg` };
+
     const brands = [
-        { match: /삼성전자|samsungelectronics/, mark: 'S', tone: 'samsung' },
-        { match: /sk하이닉스|skhynix/, mark: 'SK', tone: 'sk' },
         { match: /현대차|현대자동차|hyundaimotor/, mark: 'H', tone: 'hyundai' },
         { match: /기아|kia/, mark: 'KIA', tone: 'kia' },
         { match: /네이버|naver/, mark: 'N', tone: 'naver' },
@@ -665,19 +677,19 @@ window.renderDividendsList = () => {
     const yearSelect = document.getElementById('dividend-year-select');
     if (!summaryContainer || !listContainer || !yearSelect) return;
 
-    const years = [
-        ...new Set(window.globalDividends.map((d) => new Date(d.Date).getFullYear())),
-    ].sort((a, b) => b - a);
+    const yearOf = (d) => Number(assetDateKey(d.Date).slice(0, 4));
+    const dividends = window.globalDividends
+        .filter((d) => assetDateKey(d.Date))
+        .sort((a, b) => assetDateKey(b.Date).localeCompare(assetDateKey(a.Date)));
     const currentYear = new Date().getFullYear();
-    if (!years.includes(currentYear)) years.unshift(currentYear);
-    const selectedYear = parseInt(yearSelect.value) || currentYear;
+    const years = [...new Set([currentYear, ...dividends.map(yearOf)])].sort((a, b) => b - a);
+    const selectedYear = years.find((year) => String(year) === yearSelect.value) || currentYear;
     yearSelect.innerHTML = years
         .map((y) => `<option value="${y}" ${y === selectedYear ? 'selected' : ''}>${y}년</option>`)
         .join('');
 
-    const yearData = window.globalDividends.filter(
-        (d) => d.Date && new Date(d.Date).getFullYear() === selectedYear
-    );
+    // 연도 선택은 명의자별 합계에만 적용하고, 아래 수령 내역은 항상 전체를 보여줍니다.
+    const yearData = dividends.filter((d) => yearOf(d) === selectedYear);
 
     const ownerTotals = {};
     yearData.forEach((d) => {
@@ -687,7 +699,9 @@ window.renderDividendsList = () => {
         ownerTotals[owner].net += Number(d.Net) || 0;
     });
 
-    summaryContainer.innerHTML = '';
+    summaryContainer.innerHTML = yearData.length
+        ? ''
+        : `<p class="col-span-2 bg-white rounded-lg border border-gray-100 py-4 text-center text-xs text-gray-400">${selectedYear}년에 받은 배당금이 없어요.</p>`;
     for (const [owner, totals] of Object.entries(ownerTotals)) {
         summaryContainer.insertAdjacentHTML(
             'beforeend',
@@ -700,11 +714,11 @@ window.renderDividendsList = () => {
                 <div class="space-y-1 mt-1.5 pt-1.5 border-t border-gray-50">
                     <div class="flex justify-between items-center gap-1 text-[9px]">
                         <span class="text-gray-400 font-medium shrink-0">세전</span>
-                        <span class="font-bold text-gray-600 truncate">+${totals.pre.toLocaleString()}원</span>
+                        <span class="font-black text-gray-800 truncate">${totals.pre.toLocaleString()}원</span>
                     </div>
                     <div class="flex justify-between items-center gap-1 text-[9px]">
                         <span class="text-gray-400 font-medium shrink-0">세후</span>
-                        <span class="font-black text-gray-800 truncate">+${totals.net.toLocaleString()}원</span>
+                        <span class="font-black text-gray-800 truncate">${totals.net.toLocaleString()}원</span>
                     </div>
                 </div>
             </div>
@@ -712,27 +726,45 @@ window.renderDividendsList = () => {
         );
     }
 
-    listContainer.innerHTML = '';
-    yearData.sort((a, b) => new Date(b.Date) - new Date(a.Date));
-    yearData.forEach((d) => {
+    listContainer.innerHTML = dividends.length
+        ? ''
+        : '<p class="text-center py-10 text-gray-400 text-sm">배당금 수령 내역이 없습니다.</p>';
+    let headingYear = null;
+    dividends.forEach((d) => {
+        if (yearOf(d) !== headingYear) {
+            headingYear = yearOf(d);
+            const received = dividends.filter((item) => yearOf(item) === headingYear);
+            const total = (key) =>
+                `<span class="whitespace-nowrap">${key === 'Gross' ? '세전' : '세후'} <span class="text-gray-700">${tickerSum(received, (item) => item[key]).toLocaleString('ko-KR')}원</span></span>`;
+            listContainer.insertAdjacentHTML(
+                'beforeend',
+                `<div class="dividend-year-heading flex flex-wrap justify-between items-baseline gap-x-2 px-1 pt-2">
+                    <span class="text-sm font-black text-gray-700">${headingYear}년 <span class="text-[10px] font-bold text-gray-500">${received.length}건</span></span>
+                    <span class="flex gap-2 text-[11px] font-bold text-gray-500">${total('Gross')} ${total('Net')}</span>
+                </div>`
+            );
+        }
         const brand = dividendStockBrand(d.Stock);
+        const mark = brand.logo
+            ? `<img class="dividend-company-mark" src="${brand.logo}" alt="" width="38" height="38">`
+            : `<span class="dividend-company-mark dividend-company-mark--${brand.tone}" aria-hidden="true">${escapeHTML(brand.mark)}</span>`;
         listContainer.insertAdjacentHTML(
             'beforeend',
             `
             <div class="bg-emerald-50 px-2.5 py-1.5 rounded-xl border border-emerald-100 flex justify-between items-center cursor-pointer hover:bg-emerald-100 active:bg-emerald-100 active:scale-[0.99] transition">
                 <div class="flex items-center gap-2 flex-1 min-w-0">
-                    <span class="dividend-company-mark dividend-company-mark--${brand.tone}" aria-hidden="true">${escapeHTML(brand.mark)}</span>
+                    ${mark}
                     <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 mb-0.5">
                         <span class="text-sm font-black text-gray-800 truncate">${escapeHTML(d.Stock)}</span>
                         <span class="text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">${escapeHTML(d.Owner)}</span>
                     </div>
-                    <div class="text-[10px] text-gray-400 font-medium">${escapeHTML(d.Date)} • ${escapeHTML(d.Broker)}</div>
+                    <div class="text-[10px] text-gray-400 font-medium truncate">${escapeHTML(d.Date)} • ${escapeHTML(d.Broker)}</div>
                     </div>
                 </div>
                 <div class="text-right shrink-0 ml-2">
-                    <p class="text-[10px] text-gray-500 font-semibold mb-0.5">세전 +${Number(d.Gross).toLocaleString()}원</p>
-                    <p class="text-sm font-black text-emerald-700 leading-none">세후 +${Number(d.Net).toLocaleString()}원</p>
+                    <p class="text-[13px] font-black text-emerald-700 leading-5"><span class="mr-1 text-[10px] font-semibold text-gray-500">세전</span>${Number(d.Gross).toLocaleString('ko-KR')}원</p>
+                    <p class="text-[13px] font-black text-emerald-700 leading-5"><span class="mr-1 text-[10px] font-semibold text-gray-500">세후</span>${Number(d.Net).toLocaleString('ko-KR')}원</p>
                 </div>
             </div>
         `
